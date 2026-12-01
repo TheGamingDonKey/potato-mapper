@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d19">
-  <meta name="description" content="Download Potato Mapper for Windows. Fit animated Christmas scenes, photos and looping video to your walls with one projector.">
-  <meta property="og:title" content="Potato Mapper — Christmas in lights">
-  <meta property="og:description" content="Project Santa’s sleigh across your walls or open four more Christmas scenes. Download Potato Mapper for Windows.">
+  <meta name="description" content="Download Potato Mapper for Windows. Map ten DevFest 2026 animations, Christmas scenes, photos and looping video with one projector.">
+  <meta property="og:title" content="Potato Mapper — DevFest 2026 in lights">
+  <meta property="og:description" content="Route a parcel robot from panel to panel or project the Toronto waterfront. Ten DevFest scenes and the Christmas collection are included.">
   <meta property="og:type" content="website">
-  <title>Potato Mapper — Christmas projection mapping for Windows</title>
+  <title>Potato Mapper — DevFest 2026 projection mapping for Windows</title>
   <link rel="icon" type="image/png" href="./assets/potato-mark.png">
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./preview.js"></script>
@@ -24,7 +24,7 @@
       <nav aria-label="Main navigation">
         <a href="#scenes">Scenes</a>
         <a href="#quick-start">Quick start</a>
-        <a class="release-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.14">Release notes</a>
+        <a class="release-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.15">Release notes</a>
       </nav>
     </div>
   </header>
@@ -33,21 +33,22 @@
     <div class="show">
       <div class="wrap hero">
         <section class="intro" aria-labelledby="headline">
-          <p class="eyebrow"><span class="rule" aria-hidden="true"></span>Christmas edition <a class="edition-version" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.14" aria-label="Release notes for version 0.9.14">v0.9.14</a></p>
-          <h1 id="headline">Christmas<br> <em>in lights.</em><span class="glints" aria-hidden="true"></span></h1>
-          <p class="lede">Send Santa and his reindeer across your walls with one projector. Map four more Christmas scenes, your own photos or looping video.</p>
+          <p class="eyebrow"><span class="rule" aria-hidden="true"></span>DevFest 2026 <a class="edition-version" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.15" aria-label="Release notes for version 0.9.15">v0.9.15</a></p>
+          <h1 id="headline">DevFest<br> <em>in lights.</em><span class="glints" aria-hidden="true"></span></h1>
+          <p class="lede">Send a parcel robot from panel to panel or light up the Toronto waterfront with one projector. <a href="#devfest-scenes">Explore all ten DevFest scenes.</a></p>
           <div class="download-choices">
-            <a class="download" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.14/PotatoMapper-0.9.14-windows-x64.exe">
+            <a class="download" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.exe">
               <span class="windows-mark" aria-hidden="true"></span>Download for Windows
             </a>
-            <a class="zip-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.14/PotatoMapper-0.9.14-windows-x64.zip">Portable ZIP</a>
+            <a class="zip-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.zip">Portable ZIP</a>
           </div>
           <p class="download-meta">Windows x64 <span>·</span> Self-extracting EXE <span>·</span> Watermark-free</p>
         </section>
 
         <fieldset class="gallery" id="scenes">
-          <legend class="sr-only">Choose a Christmas scene to preview</legend>
-          <input class="scene-radio" type="radio" name="scene" id="santa" checked>
+          <legend class="sr-only">Choose a scene preview</legend>
+          <input class="scene-radio" type="radio" name="scene" id="devfest" checked>
+          <input class="scene-radio" type="radio" name="scene" id="santa">
           <input class="scene-radio" type="radio" name="scene" id="north">
           <input class="scene-radio" type="radio" name="scene" id="evergreen">
           <input class="scene-radio" type="radio" name="scene" id="clocktower">
@@ -56,32 +57,37 @@
             <span><i class="frame-icon" aria-hidden="true"></i>Scene previews</span>
             <div class="film-links">
               <a class="watch-preview" href="./assets/santa-flight.mp4" data-player="santa-preview"><i aria-hidden="true"></i>Watch Santa</a>
-              <a class="watch-preview" href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" data-player="motion-preview"><i aria-hidden="true"></i>Four-scene film</a>
+              <a class="watch-preview" href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" data-player="motion-preview"><i aria-hidden="true"></i>Christmas film</a>
             </div>
           </div>
           <div class="screen">
+            <figure class="scene scene-devfest">
+              <img src="./assets/devfest-2026.webp" width="640" height="360" fetchpriority="high" alt="Four app previews show a parcel robot, a folded heron, a falling-block board and the moonlit Toronto waterfront.">
+              <figcaption><span>DevFest 2026</span><span class="frame-count"><b>01</b> / 06</span></figcaption>
+            </figure>
             <figure class="scene scene-santa">
-              <img src="./assets/santa-flight.png" width="960" height="540" fetchpriority="high" alt="Santa waves from a red-and-gold sleigh pulled by two reindeer, the leader’s nose glowing red against black.">
-              <figcaption><span>Santa’s Sleigh Ride</span><span class="frame-count"><b>01</b> / 05</span></figcaption>
+              <img src="./assets/santa-flight.png" width="960" height="540" alt="Santa waves from a red-and-gold sleigh pulled by two reindeer, the leader’s nose glowing red against black.">
+              <figcaption><span>Santa’s Sleigh Ride</span><span class="frame-count"><b>02</b> / 06</span></figcaption>
             </figure>
             <figure class="scene scene-north">
               <img src="./assets/north-pole-express.webp" width="960" height="540" alt="A red locomotive pulls two lit carriages across an arched bridge under a full moon.">
-              <figcaption><span>North Pole Express</span><span class="frame-count"><b>02</b> / 05</span></figcaption>
+              <figcaption><span>North Pole Express</span><span class="frame-count"><b>03</b> / 06</span></figcaption>
             </figure>
             <figure class="scene scene-evergreen">
               <img src="./assets/evergreen-overture.webp" width="960" height="540" alt="A glowing star tops a Christmas tree wrapped in lights, with presents in the snow below.">
-              <figcaption><span>Evergreen Overture</span><span class="frame-count"><b>03</b> / 05</span></figcaption>
+              <figcaption><span>Evergreen Overture</span><span class="frame-count"><b>04</b> / 06</span></figcaption>
             </figure>
             <figure class="scene scene-clocktower">
               <img src="./assets/clocktower-carols.webp" width="960" height="540" alt="A lamplighter carries a lantern through a snow-covered village beneath a brick clocktower.">
-              <figcaption><span>Clocktower Carols</span><span class="frame-count"><b>04</b> / 05</span></figcaption>
+              <figcaption><span>Clocktower Carols</span><span class="frame-count"><b>05</b> / 06</span></figcaption>
             </figure>
             <figure class="scene scene-nutcracker">
               <img src="./assets/nutcracker-waltz.webp" width="960" height="540" alt="A red-uniformed nutcracker holds up a baton on a wind-up music box framed by red stage curtains.">
-              <figcaption><span>Nutcracker Waltz</span><span class="frame-count"><b>05</b> / 05</span></figcaption>
+              <figcaption><span>Nutcracker Waltz</span><span class="frame-count"><b>06</b> / 06</span></figcaption>
             </figure>
           </div>
           <div class="scene-picker">
+            <label for="devfest"><img src="./assets/devfest-2026.webp" alt="" width="96" height="54"><span>DevFest 2026</span></label>
             <label for="santa"><img src="./assets/santa-flight.png" alt="" width="96" height="54"><span>Santa’s Sleigh Ride</span></label>
             <label for="north"><img src="./assets/north-pole-express.webp" alt="" width="96" height="54"><span>North Pole Express</span></label>
             <label for="evergreen"><img src="./assets/evergreen-overture.webp" alt="" width="96" height="54"><span>Evergreen Overture</span></label>
@@ -107,12 +113,19 @@
             <p>Plug your projector into your PC. Press <kbd>Windows</kbd> + <kbd>P</kbd> and choose <strong>Extend</strong>. In Potato Mapper, select your projector under <strong>Projector output</strong>.</p>
           </li>
           <li>
-            <h3>Map a Christmas scene</h3>
-            <p>Open <strong>File</strong> → <strong>Examples</strong> → <strong>Santa's Sleigh Ride</strong>. Click <strong>Start output</strong>, then drag the surface corners in the editor to fit the projection.</p>
+            <h3>Map a scene</h3>
+            <p>Open <strong>File</strong> → <strong>Examples</strong> → <strong>DevFest Portal Courier</strong>. Click <strong>Start output</strong>, then drag the surface corners in the editor to fit the projection.</p>
           </li>
         </ol>
+        <section class="cutout-tip" id="devfest-scenes" aria-labelledby="devfest-heading">
+          <h3 id="devfest-heading">DevFest 2026 scenes</h3>
+          <p>Open the arrow beside <strong>Potato FX</strong> and choose <strong>DevFest 2026</strong>.</p>
+          <p><strong>Across mapped panels</strong> — Portal Courier, Pixel Relay, Foldwing Heron, Pinball Portals and Stencil Gecko. Choose the panels and their order. You can reverse the route and adjust actor size, gap speed and brightness. Gaps between panels stay black in the output.</p>
+          <p><strong>On one surface</strong> — Falling Blocks, Toronto Blue Hour, Split-Flap Compiler, Overprint Waves and Packet Bloom. Select the surface you want to light, then choose its scene.</p>
+        </section>
         <aside class="cutout-tip" aria-labelledby="cutout-heading">
-          <h3 id="cutout-heading">Project the subject by itself</h3>
+          <h3 id="cutout-heading">Christmas scenes</h3>
+          <p>Open <strong>File</strong> → <strong>Examples</strong> → <strong>Santa's Sleigh Ride</strong> to send Santa and his reindeer across your walls.</p>
           <p>For the train, tree, clocktower or nutcracker, select its surface and turn on <strong>Potato FX</strong> → <strong>Subject only</strong>. A lower layer can show through the empty space. With nothing underneath, the projector output is black there.</p>
         </aside>
         <div class="help">

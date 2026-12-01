@@ -5,7 +5,8 @@
 - [x] Implement ten distinct scenes, native sideways collection menu, editable routes, rendered thumbnails and three examples without moving existing controls. [Implementation](docs/0.9.15-devfest-2026.md).
 - [x] Validate native motion, clipping, transparent overlays, route changes, editor/output agreement, undo/reopen and old-format recovery. Final native suite: 205 checks; falling-block replay: 5,760 samples.
 - [x] Package and install 0.9.15 with 0.9.14 retained. Verify the real Windows EXE opens from its download folder, saved work survives upgrade/rollback, and 23 protected hashes remain unchanged. About 2.04 GB used under the 2.5 GB cap.
-- [ ] Publish the reviewed source and tested Windows downloads; update the public site.
+- [x] Publish the reviewed source and tested Windows downloads. [Release](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.15) · [Independent Windows launch](https://github.com/TheGamingDonKey/potato-mapper/actions/runs/46581150418).
+- [x] Update the [public site](https://potato-mapper.batibandit.chatgpt.site/) with the DevFest collection, native preview and 0.9.15 downloads; retain the Christmas gallery and films.
 - [ ] Rehearse on the actual projector and event panels; adjust actor size, routing, focus and black level for the room.
 
 ## Christmas cutouts · 0.9.14
