@@ -1,0 +1,202 @@
+{
+  "format": "PotatoMapper",
+  "version": 5,
+  "width": 1920,
+  "height": 1080,
+  "surfaces": [
+    {
+      "id": "devfest-panel-a",
+      "routeUid": "devfest-panel-a",
+      "name": "Arrival",
+      "media": "media/devfest-black.png",
+      "pattern": 0,
+      "patternSpeed": 100,
+      "patternSize": 24,
+      "patternPlaying": true,
+      "devfestTitle": "DEVFEST / 2026",
+      "fxDensity": 32,
+      "fxFlow": 70,
+      "fxAngle": 0,
+      "fxPalette": 0,
+      "fxEdge": 0,
+      "fxReverse": false,
+      "brightness": 100,
+      "opacity": 100,
+      "blend": 0,
+      "corners": [
+        [
+          0.02,
+          0.36
+        ],
+        [
+          0.29,
+          0.36
+        ],
+        [
+          0.29,
+          0.86
+        ],
+        [
+          0.02,
+          0.86
+        ]
+      ],
+      "cells": 1,
+      "mesh": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "visible": true,
+      "locked": false,
+      "fit": 0
+    },
+    {
+      "id": "devfest-panel-b",
+      "routeUid": "devfest-panel-b",
+      "name": "Raised platform",
+      "media": "media/devfest-black.png",
+      "pattern": 0,
+      "patternSpeed": 100,
+      "patternSize": 24,
+      "patternPlaying": true,
+      "devfestTitle": "DEVFEST / 2026",
+      "fxDensity": 32,
+      "fxFlow": 70,
+      "fxAngle": 0,
+      "fxPalette": 0,
+      "fxEdge": 0,
+      "fxReverse": false,
+      "brightness": 100,
+      "opacity": 100,
+      "blend": 0,
+      "corners": [
+        [
+          0.37,
+          0.1
+        ],
+        [
+          0.64,
+          0.1
+        ],
+        [
+          0.64,
+          0.6
+        ],
+        [
+          0.37,
+          0.6
+        ]
+      ],
+      "cells": 1,
+      "mesh": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "visible": true,
+      "locked": false,
+      "fit": 0
+    },
+    {
+      "id": "devfest-panel-c",
+      "routeUid": "devfest-panel-c",
+      "name": "Delivery",
+      "media": "media/devfest-black.png",
+      "pattern": 0,
+      "patternSpeed": 100,
+      "patternSize": 24,
+      "patternPlaying": true,
+      "devfestTitle": "DEVFEST / 2026",
+      "fxDensity": 32,
+      "fxFlow": 70,
+      "fxAngle": 0,
+      "fxPalette": 0,
+      "fxEdge": 0,
+      "fxReverse": false,
+      "brightness": 100,
+      "opacity": 100,
+      "blend": 0,
+      "corners": [
+        [
+          0.72,
+          0.36
+        ],
+        [
+          0.99,
+          0.36
+        ],
+        [
+          0.99,
+          0.86
+        ],
+        [
+          0.72,
+          0.86
+        ]
+      ],
+      "cells": 1,
+      "mesh": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "visible": true,
+      "locked": false,
+      "fit": 0
+    }
+  ],
+  "dynamic": {
+    "members": [
+      "devfest-panel-a",
+      "devfest-panel-b",
+      "devfest-panel-c"
+    ],
+    "brightness": 100,
+    "gapSpeed": 100,
+    "routeReverse": false,
+    "speed": 100,
+    "actorSize": 150,
+    "playing": true,
+    "effect": 3
+  }
+}

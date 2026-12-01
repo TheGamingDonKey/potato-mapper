@@ -6,15 +6,25 @@ A small Windows projection mapper for one projector. Put images, videos, or buil
 
 ## Download and run
 
-**[Download Potato Mapper 0.9.14 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.14/PotatoMapper-0.9.14-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.14/PotatoMapper-0.9.14-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
+**[Download Potato Mapper 0.9.15 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
 
 1. Double-click the Windows download in **Downloads**. It creates a complete app folder beside the file and opens Potato Mapper. For the ZIP, choose **Extract All**, then open **PotatoMapper.exe** in the extracted folder.
-2. Choose **File → Examples** for a ready-made Christmas scene. Edit the animation on the selected surface in **Potato FX**.
+2. Choose **File → Examples** for a ready-made DevFest or Christmas scene. Edit animations in **Potato FX**; the button's arrow opens collections.
 3. Connect one projector, choose **Windows + P → Extend**, select the projector under **Projector Output**, and click **Start output**.
 
 Keep the complete app folder together when moving it. **Projects** holds your saved work. Existing users can use **Help → Check for updates** in their installed app to retain their projects and previous runtime.
 
 Supports 64-bit Intel/AMD Windows 10 (22H2) or Windows 11, with an OpenGL 3.3 Core graphics driver. The download includes the app's Qt and Visual C++ runtime libraries. GitHub's **Code → Download ZIP** contains the developer source. Use one of the app downloads above to run Potato Mapper.
+
+## DevFest 2026
+
+Open the arrow beside **Potato FX → DevFest 2026** for ten original animations. **Portal Courier**, **Pixel Relay**, **Foldwing Heron**, **Pinball Portals** and **Stencil Gecko** travel across selected mapped panels. Choose the participating panels, then use **Dynamic FX** to change route order, reverse, speed, actor size, brightness or time spent crossing gaps. Their background is transparent; a physical gap stays black. Existing panel content can keep playing underneath.
+
+**Falling Blocks**, **Toronto Blue Hour**, **Split-Flap Compiler**, **Overprint Waves** and **Packet Bloom** animate individual surfaces. Falling Blocks plays a deterministic falling-block performance with legal placements, line clears and a repeating finale; it is an animation, not an interactive game. Its two-line title is editable. All scenes work offline. The familiar layout, earlier animations and themes remain available.
+
+Try **File → Examples → DevFest Portal Courier**, **DevFest Staggered Gecko** or **DevFest Falling Blocks**. Save your own copy before editing a bundled example. The app supports one projector lighting several objects. Calibrate the physical panels and black level before the event.
+
+Projects using DevFest features save as format 5. When converting an older saved mapping, Potato Mapper preserves a versioned recovery copy; rollback uses a compatible copy instead of asking an older app to read new effects. [Release details and limitations](docs/0.9.15-devfest-2026.md).
 
 ## Christmas studio
 

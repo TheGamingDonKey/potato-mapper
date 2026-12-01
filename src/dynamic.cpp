@@ -1,6 +1,7 @@
 #include "dynamic.h"
 #include "dynamic-geometry.h"
 #include "dynamic-metric.h"
+#include "devfest-route.h"
 #include <QJsonArray>
 #include <QSet>
 #include <QTransform>
@@ -12,23 +13,31 @@ namespace PotatoDynamic {
 bool Settings::operator==(const Settings &o) const {
     return effect==o.effect && speed==o.speed && density==o.density && palette==o.palette
         && glitch==o.glitch && snakeWidth==o.snakeWidth && cellSize==o.cellSize
+        && routeReverse==o.routeReverse && actorSize==o.actorSize && brightness==o.brightness && gapSpeed==o.gapSpeed
         && playing==o.playing && seed==o.seed && members==o.members;
 }
 QJsonObject Settings::json() const {
     QJsonArray ids; for(const auto &id:members) ids.append(id);
-    return {{"effect",effect},{"speed",speed},{"density",density},{"palette",palette},
+    QJsonObject result{{"effect",effect},{"speed",speed},{"density",density},{"palette",palette},
             {"glitch",glitch},{"snakeWidth",snakeWidth},{"cellSize",cellSize},
             {"playing",playing},{"seed",double(seed)},{"members",ids}};
+    // Existing project/recovery bytes must not acquire dormant event fields.
+    if(effect>=3&&effect<=7){result.insert("routeReverse",routeReverse);result.insert("actorSize",actorSize);result.insert("brightness",brightness);result.insert("gapSpeed",gapSpeed);}
+    return result;
 }
 Settings Settings::fromJson(const QJsonObject &o) {
     Settings s;
-    s.effect=o.value("effect").toInt(0); if(s.effect<0 || s.effect>2) s.effect=0;
+    s.effect=o.value("effect").toInt(0); if(s.effect<0 || s.effect>7) s.effect=0;
     s.speed=std::clamp(o.value("speed").toInt(100),10,300);
     s.density=std::clamp(o.value("density").toInt(36),8,80);
     s.palette=std::clamp(o.value("palette").toInt(0),0,5);
     s.glitch=std::clamp(o.value("glitch").toInt(35),0,100);
     s.snakeWidth=std::clamp(o.value("snakeWidth").toInt(40),8,96);
     s.cellSize=std::clamp(o.value("cellSize").toInt(56),24,160);
+    s.routeReverse=o.value("routeReverse").toBool(false);
+    s.actorSize=std::clamp(o.value("actorSize").toInt(100),32,240);
+    s.brightness=std::clamp(o.value("brightness").toInt(100),0,100);
+    s.gapSpeed=std::clamp(o.value("gapSpeed").toInt(100),25,300);
     s.playing=o.value("playing").toBool(true);
     const auto value=o.value("seed");
     const double seedNumber=value.toDouble(double(s.seed));
@@ -432,11 +441,369 @@ void field(Builder &builder,const Surface &s,const Settings &settings,double tim
         builder.add(s,{{sweep,.08},{sweep,.92}},ink(settings.palette,1,.23*alpha),false,.0014);
     }
 }
+
+// DevFest artwork is authored in output pixels. Clip each convex part against
+// the actual projected mesh triangles, then invert that triangle. Unlike a
+// centre-Jacobian approximation this keeps eyes, circles and limbs their real
+// size even when they straddle an aggressively warped mesh cell.
+struct ArtTriangle {QPolygonF pixels;QPointF source[3],uv[3];QRectF bounds;};
+struct ArtPanel {QTransform inverse;QPolygonF boundary;QVector<ArtTriangle> triangles;bool valid=false,regular=true;};
+const QVector<ArtPanel> &artPanels(const QVector<Surface> &surfaces) {
+    struct Cache {QVector<Surface> surfaces;QVector<ArtPanel> panels;};static thread_local Cache cache;
+    bool same=cache.surfaces.size()==surfaces.size();
+    for(int i=0;same&&i<surfaces.size();++i){const auto &a=cache.surfaces[i],&b=surfaces[i];same=a.id==b.id&&a.instanceIndex==b.instanceIndex&&a.projection==b.projection&&a.boundary==b.boundary&&a.cells==b.cells&&a.mesh==b.mesh;}
+    if(same)return cache.panels;
+    cache.surfaces=surfaces;cache.panels.clear();
+    for(const auto &s:surfaces){
+        ArtPanel panel;panel.inverse=s.projection.inverted(&panel.valid);
+        const bool mesh=s.cells>=1&&s.cells<=16&&s.mesh.size()==(s.cells+1)*(s.cells+1);
+        for(int i=0;mesh&&panel.regular&&i<s.mesh.size();++i)panel.regular=DevFest::length(s.mesh[i]-QPointF(double(i%(s.cells+1))/s.cells,double(i/(s.cells+1))/s.cells))<1e-10;
+        for(const auto uv:QPolygonF{{0,0},{1,0},{1,1},{0,1}})panel.boundary<<mappedPoint(s,uv);
+        if(mesh&&!panel.regular)for(int y=0;y<s.cells;++y)for(int x=0;x<s.cells;++x)for(int half=0;half<2;++half){
+            const int a=y*(s.cells+1)+x,indices[3]={a,half?a+s.cells+2:a+1,half?a+s.cells+1:a+s.cells+2};
+            ArtTriangle triangle;
+            for(int k=0;k<3;++k){const int index=indices[k];triangle.source[k]=s.mesh[index];triangle.uv[k]={double(index%(s.cells+1))/s.cells,double(index/(s.cells+1))/s.cells};triangle.pixels<<s.projection.map(triangle.source[k]);}
+            triangle.bounds=triangle.pixels.boundingRect();
+            if(std::abs(DevFest::cross(triangle.source[1]-triangle.source[0],triangle.source[2]-triangle.source[0]))>1e-12)panel.triangles<<triangle;
+        }
+        cache.panels<<panel;
+    }
+    return cache.panels;
+}
+QPolygonF artClip(QPolygonF polygon,const QPolygonF &clip) {
+    double area=0;for(int i=0;i<clip.size();++i)area+=DevFest::cross(clip[i],clip[(i+1)%clip.size()]);
+    const double winding=area>=0?1:-1;
+    for(int edge=0;edge<clip.size()&&!polygon.isEmpty();++edge){
+        QPolygonF next;const auto a=clip[edge],delta=clip[(edge+1)%clip.size()]-a;
+        auto previous=polygon.back();double oldDistance=winding*DevFest::cross(delta,previous-a);
+        for(const auto &current:polygon){
+            const double distance=winding*DevFest::cross(delta,current-a);
+            if((distance>=-1e-8)!=(oldDistance>=-1e-8))next<<previous+(current-previous)*(oldDistance/(oldDistance-distance));
+            if(distance>=-1e-8)next<<current;
+            previous=current;oldDistance=distance;
+        }
+        polygon=std::move(next);
+    }
+    return polygon;
+}
+struct Art {
+    Frame &out;const QVector<Surface> &surfaces;const QVector<ArtPanel> &panels;const Settings &settings;
+    QVector<int> targets;
+    QColor color(int role,double alpha=1) const {
+        QColor c=role==3?(settings.palette==1?QColor(248,248,248):QColor(238,250,255)):role==4?QColor(0,0,0):role==5?(settings.palette==1?QColor(70,70,70):QColor(34,63,82)):role==6&&settings.palette==0?QColor(119,255,166):ink(settings.palette,role,1);
+        const double light=std::clamp(settings.brightness,0,100)/100.0;
+        c.setRedF(c.redF()*light);c.setGreenF(c.greenF()*light);c.setBlueF(c.blueF()*light);c.setAlphaF(unit(alpha));return c;
+    }
+    void emitPolygon(int index,QPolygonF points,QColor c) {
+        if(points.size()<3||out.shapes.size()>=maxShapes)return;
+        double area=0;for(int i=0;i<points.size();++i){const auto point=points[i];if(!std::isfinite(point.x())||!std::isfinite(point.y()))return;area+=DevFest::cross(point,points[(i+1)%points.size()]);}
+        if(std::abs(area)<1e-12)return;
+        for(auto &p:points)p=clipped(p);
+        const auto &surface=surfaces[index];out.shapes<<Primitive{surface.id,std::move(points),c,true,0,true,0,surface.instanceIndex};
+    }
+    void polygon(const QPolygonF &points,int role,double alpha=1) {
+        if(points.size()<3||alpha<=.002||out.shapes.size()>=maxShapes)return;
+        const auto c=color(role,alpha);const auto bounds=points.boundingRect();
+        for(const int index:targets){
+            if(index<0||index>=surfaces.size())continue;
+            const auto &panel=panels[index];if(!panel.valid)continue;
+            if(panel.regular){
+                if(!bounds.intersects(panel.boundary.boundingRect()))continue;
+                const auto clippedPixels=artClip(points,panel.boundary);QPolygonF uv;
+                for(const auto &point:clippedPixels)uv<<panel.inverse.map(point);
+                emitPolygon(index,std::move(uv),c);
+            }else for(const auto &triangle:panel.triangles){
+                if(!bounds.intersects(triangle.bounds))continue;
+                const auto clippedPixels=artClip(points,triangle.pixels);if(clippedPixels.size()<3)continue;
+                const auto a=triangle.source[1]-triangle.source[0],b=triangle.source[2]-triangle.source[0];const double determinant=DevFest::cross(a,b);QPolygonF uv;
+                for(const auto &point:clippedPixels){const auto offset=panel.inverse.map(point)-triangle.source[0];const double u=DevFest::cross(offset,b)/determinant,v=DevFest::cross(a,offset)/determinant;uv<<triangle.uv[0]+(triangle.uv[1]-triangle.uv[0])*u+(triangle.uv[2]-triangle.uv[0])*v;}
+                emitPolygon(index,std::move(uv),c);
+            }
+        }
+    }
+    void ellipse(QPointF center,double rx,double ry,int role,double alpha=1,double angle=0,int sides=20) {
+        QPolygonF shape;const double ca=std::cos(angle),sa=std::sin(angle);
+        for(int i=0;i<sides;++i){const double t=2*pi*i/sides,x=rx*std::cos(t),y=ry*std::sin(t);shape<<center+QPointF(x*ca-y*sa,x*sa+y*ca);}polygon(shape,role,alpha);
+    }
+    void line(QPointF a,QPointF b,double width,int role,double alpha=1) {
+        if(width<=0||DevFest::length(b-a)<1e-6)return;
+        const auto direction=DevFest::direction(b-a);const QPointF normal(-direction.y()*width/2,direction.x()*width/2);
+        polygon({a+normal,b+normal,b-normal,a-normal},role,alpha);
+    }
+    void stroke(const QPolygonF &points,double width,int role,double alpha=1,bool closed=false) {
+        for(int i=1;i<points.size();++i)line(points[i-1],points[i],width,role,alpha);
+        if(closed&&points.size()>2)line(points.back(),points.front(),width,role,alpha);
+    }
+};
+struct Glyph {
+    Art &art;QPointF origin;double size=100,angle=0,flip=1,squash=1,alpha=1;
+    QPointF point(QPointF p) const {p={p.x()*flip*size,p.y()*squash*size};const double ca=std::cos(angle),sa=std::sin(angle);return origin+QPointF(p.x()*ca-p.y()*sa,p.x()*sa+p.y()*ca);}
+    void polygon(QPolygonF p,int role,double opacity=1) {for(auto &v:p)v=point(v);art.polygon(p,role,alpha*opacity);}
+    void box(double x,double y,double w,double h,int role,double opacity=1) {polygon({{x,y},{x+w,y},{x+w,y+h},{x,y+h}},role,opacity);}
+    void ellipse(QPointF center,double rx,double ry,int role,double opacity=1,int sides=18) {
+        QPolygonF p;for(int i=0;i<sides;++i){const double t=2*pi*i/sides;p<<center+QPointF(rx*std::cos(t),ry*std::sin(t));}polygon(p,role,opacity);
+    }
+    void line(QPointF a,QPointF b,double width,int role,double opacity=1) {art.line(point(a),point(b),width*size,role,alpha*opacity);}
+    void stroke(QPolygonF points,double width,int role,double opacity=1,bool closed=false) {for(auto &p:points)p=point(p);art.stroke(points,width*size,role,alpha*opacity,closed);}
+};
+void targetVisit(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,bool both=true) {
+    art.targets={route.stops[sample.stop].surface};
+    if(both&&sample.next!=sample.stop)art.targets<<route.stops[sample.next].surface;
+}
+void portal(Art &art,QPointF point,QPointF heading,double size,double opening,int role=1) {
+    if(opening<.01)return;
+    const double angle=std::atan2(heading.y(),heading.x());
+    Glyph g{art,point,size,angle,1,1,opening};
+    QPolygonF arc;for(int i=0;i<=20;++i){const double a=2*pi*i/20;arc<<QPointF(.12*std::cos(a),.52*std::sin(a));}
+    g.stroke(arc,.035,role,1,true);
+    g.line({-.16,-.32},{-.16,-.16},.04,3);g.line({-.16,.16},{-.16,.32},.04,3);
+    g.line({.17,-.28},{.17,.28},.025,0,.65);
+}
+void courierBody(Glyph &g,double stride,double crouch,double look,bool airborne) {
+    const double step=airborne?.17:std::sin(stride)*.09;
+    g.box(-.38,-.01,.17,.34,1);g.box(-.36,.03,.08,.22,3,.65);
+    g.line({-.18,.22},{-.19-step,.43-crouch*.1},.12,5);g.line({.17,.22},{.19+step,.43-crouch*.1},.12,5);
+    g.box(-.31-step,.39-crouch*.1,.23,.10,0);g.box(.1+step,.39-crouch*.1,.23,.10,0);
+    g.polygon({{-.26,-.03},{.24,-.03},{.3,.21},{.19,.3},{-.22,.3},{-.3,.17}},2);
+    g.box(-.18,.03,.34,.16,4);g.box(-.12,.08,.09,.035,0);g.box(.025,.08,.09,.035,0);
+    g.line({-.3,.04},{-.4,.19+step*.4},.09,0);g.ellipse({-.4,.19+step*.4},.065,.065,3);
+    g.line({.26,.04},{.41,.15-crouch*.06},.09,0);g.ellipse({.42,.15-crouch*.06},.065,.065,3);
+    g.polygon({{-.35,-.43},{.27,-.43},{.36,-.34},{.36,-.1},{.27,-.02},{-.31,-.02},{-.4,-.12},{-.4,-.33}},0);
+    g.box(-.28,-.39,.48,.035,3,.75);
+    g.polygon({{-.3,-.31},{.25,-.31},{.29,-.26},{.29,-.13},{-.3,-.13}},4);
+    g.box(-.2+look*.035,-.275,.11,.09,3);g.box(.07+look*.035,-.275,.11,.09,3);
+    g.box(-.15+look*.05,-.25,.035,.045,1);g.box(.12+look*.05,-.25,.035,.045,1);
+    g.box(-.045,-.095,.1,.025,4);g.line({-.2,-.43},{-.25,-.56},.035,5);g.ellipse({-.26,-.57},.045,.045,2);
+    g.box(-.43,-.27,.065,.12,2);g.box(.36,-.27,.065,.12,2);
+}
+void parcel(Glyph &g) {
+    g.polygon({{-.18,-.18},{.12,-.18},{.18,-.12},{.18,.18},{-.18,.18}},2);
+    g.box(-.13,-.13,.26,.26,5);g.box(-.035,-.18,.07,.36,3,.85);
+    g.box(-.18,-.035,.36,.07,2);g.box(.055,.065,.065,.035,0);
+    g.line({-.13,-.13},{-.05,-.05},.018,2);g.line({.13,-.13},{.06,-.06},.018,2);
+}
+void courier(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
+    const auto &visit=route.visits[sample.visit];const auto p=sample.progress;
+    const double face=visit.exit.x()<visit.center.x()?-1:1;
+    targetVisit(art,route,sample);
+    const double open=sample.phase==DevFest::Phase::Hold?smooth((p-.3)/.3):1;
+    portal(art,visit.exit,visit.exit-visit.center,size,open);
+    if(sample.next!=sample.stop)portal(art,visit.nextEntry,route.stops[sample.next].center-visit.nextEntry,size,open*.75);
+    double crouch=sample.phase==DevFest::Phase::Hold?smooth((p-.66)/.16)*(1-smooth((p-.9)/.1)):0;
+    const bool airborne=sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap;
+    QPointF point=sample.point;
+    if(sample.phase==DevFest::Phase::Departure)point.ry()-=std::sin(pi*p)*size*.48;
+    if(sample.phase==DevFest::Phase::Arrival)point.ry()-=std::sin(pi*p)*size*.14;
+    if(sample.phase==DevFest::Phase::Gap)point.ry()-=std::sin(pi*p)*size*.25;
+    const double landing=sample.phase==DevFest::Phase::Hold?std::sin(pi*unit(p/.14))*(1-smooth(p/.14)):0;
+    const double opacity=route.stops.size()==1&&sample.phase==DevFest::Phase::Arrival?smooth(p/.16):1;
+    Glyph robot{art,point+QPointF(0,size*(.08*crouch+.04*landing)),size,airborne?face*-.12*std::sin(pi*p):0,face,1-.19*crouch-.12*landing,opacity};
+    courierBody(robot,sample.time*9,crouch,1,airborne);
+    // The parcel uses the same spatial clock slightly ahead of the robot. It
+    // crosses a real gap first, rather than appearing at the next destination.
+    const auto cargo=DevFest::sample(route,sample.time+.85);
+    targetVisit(art,route,cargo);
+    auto cargoPoint=cargo.point+QPointF(face*size*.48,size*.06);
+    if(cargo.phase==DevFest::Phase::Departure||cargo.phase==DevFest::Phase::Gap)cargoPoint.ry()-=std::sin(pi*cargo.progress)*size*.6;
+    Glyph crate{art,cargoPoint,size,cargo.phase==DevFest::Phase::Departure?-.28*face*std::sin(pi*cargo.progress):0,face,1,opacity};parcel(crate);
+}
+void relay(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
+    const int count=int(route.stops.size());const auto p=sample.progress;
+    const bool turning=!sample.returning&&sample.stop==count-1;
+    for(int i=0;i<count;++i){
+        if(count>12&&std::abs(i-sample.stop)>5)continue;
+        art.targets={route.stops[i].surface};Glyph g{art,route.stops[i].center+QPointF(0,size*.1),size};
+        double flip=sample.returning?(i<=sample.stop?1:0):(i<sample.stop?1:0);
+        if(i==sample.stop){
+            const double activation=sample.phase==DevFest::Phase::Arrival?0:sample.phase==DevFest::Phase::Hold?smooth(p/.3):1;
+            flip=sample.returning?1-activation:activation;
+            if(turning&&sample.phase==DevFest::Phase::Hold)flip*=1-smooth((p-.66)/.3);
+            if(turning&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap))flip=0;
+        }
+        g.box(-.34,.32,.68,.055,5);g.box(-.27,-.35,.055,.68,0,.7);g.ellipse({-.245,-.02},.065,.065,2);
+        const double width=.58*std::cos(pi*flip);const double left=-.23+std::min(0.0,width),w=std::max(.025,std::abs(width));
+        g.box(left,-.31,w,.50,flip>.5?1:0);g.box(left+w*.14,-.25,w*.72,.35,4);
+        if(flip>.5){g.line({left+w*.2,-.08},{left+w*.43,.015},.035,3);g.line({left+w*.43,.015},{left+w*.8,-.17},.035,3);}
+        else {g.box(left+w*.23,-.19,w*.17,.2,2);g.box(left+w*.57,-.19,w*.17,.2,2);}
+        g.line({left,-.33},{left+w,-.33},.025,3,.65);
+    }
+    targetVisit(art,route,sample);
+    const bool acknowledgement=sample.returning||(turning&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap||(sample.phase==DevFest::Phase::Hold&&p>.66)));
+    const double rotate=(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap?std::sin(pi*p):0)*pi*.5;
+    QPointF point=sample.point+QPointF(0,-size*.49);
+    if(sample.phase==DevFest::Phase::Hold)point.ry()-=size*.05*std::sin(pi*p);
+    Glyph packet{art,point,size*.54,rotate,1,1,1};
+    packet.box(-.5,-.5,1,1,acknowledgement?2:0);packet.box(-.34,-.34,.68,.68,4);
+    if(acknowledgement){packet.line({-.22,0},{-.04,.17},.10,3);packet.line({-.04,.17},{.25,-.19},.10,3);}
+    else {packet.box(-.23,-.23,.46,.46,3);packet.box(-.1,-.1,.2,.2,1);}
+    if(sample.phase!=DevFest::Phase::Hold)for(int i=1;i<=3;++i){const auto trail=point-sample.heading*(size*(.4+i*.16));art.ellipse(trail,size*.03,size*.03,acknowledgement?2:0,.5-i*.1,pi/4,4);}
+}
+void foldedSheet(Glyph &g,double progress) {
+    g.polygon({{-.49,0},{0,-.43},{.49,0},{0,.43}},3);
+    g.polygon({{-.49,0},{0,0},{0,.43}},0,.65);
+    g.line({-.47,0},{.47,0},.012,5,.7);g.line({0,-.41},{0,.41},.012,5,.7);
+    for(int fold=0;fold<3;++fold){
+        const double t=smooth((progress-fold*.27)/.22),reach=.45*std::cos(pi*t);
+        if(fold==0)g.polygon({{0,-.43},{0,.43},{reach,0}},t>.5?0:3);
+        if(fold==1)g.polygon({{-.45,0},{.45,0},{0,-reach}},t>.5?1:3,.9);
+        if(fold==2)g.polygon({{-.32,0},{.32,0},{reach*.6,.32}},t>.5?0:3);
+    }
+}
+void heronBody(Glyph &g,double wing,double flight) {
+    const double wingY=-.20-.51*(.5+.5*wing);
+    g.polygon({{-.11,.04},{.28,wingY*.88},{.48,-.12}},1,.8);g.polygon({{-.11,.04},{.48,-.12},{.13,.13}},1,.8);
+    g.line({-.04,.11},{-.1,.39*(1-flight)+.15*flight},.025,2);g.line({.08,.12},{.12,.4*(1-flight)+.13*flight},.025,2);
+    g.line({-.1,.39*(1-flight)+.15*flight},{.04,.4*(1-flight)+.18*flight},.025,2);
+    g.line({.12,.4*(1-flight)+.13*flight},{.25,.4*(1-flight)+.17*flight},.025,2);
+    g.polygon({{-.48,.05},{-.22,-.16},{.19,-.08},{.3,.08},{-.12,.2}},3);
+    g.polygon({{-.48,.05},{-.13,.04},{-.12,.2}},0);
+    g.polygon({{-.08,.08},{-.64,wingY},{-.18,-.17}},3);g.polygon({{-.08,.08},{-.18,-.17},{.12,.06}},3);
+    g.polygon({{-.64,wingY},{-.31,wingY*.65},{-.08,.08}},0,.8);
+    g.polygon({{.10,.04},{.17,-.34},{.27,-.28},{.24,.08}},3);g.polygon({{.17,-.34},{.3,-.47},{.4,-.41},{.27,-.28}},3);
+    g.polygon({{.17,-.34},{.24,-.32},{.24,.08},{.1,.04}},0,.7);
+    g.polygon({{.28,-.48},{.45,-.46},{.46,-.36},{.30,-.36}},3);
+    g.polygon({{.44,-.435},{.72,-.395},{.45,-.37}},2);
+    g.ellipse({.39,-.422},.025,.025,4);g.ellipse({.397,-.429},.008,.008,3);
+    g.line({.29,-.47},{.18,-.52},.022,1);
+}
+void paperBoat(Glyph &g) {
+    g.polygon({{-.54,-.02},{.52,-.02},{.28,.24},{-.27,.24}},3);
+    g.polygon({{-.54,-.02},{0,.16},{-.27,.24}},0);g.polygon({{.52,-.02},{0,.16},{.28,.24}},1,.8);
+    g.polygon({{-.34,-.02},{0,-.32},{.31,-.02}},3);g.polygon({{0,-.32},{.31,-.02},{0,.08}},0,.6);
+    g.line({-.46,.0},{.46,.0},.018,5);
+}
+void heron(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
+    targetVisit(art,route,sample);const double p=sample.progress;const bool first=sample.stop==0,last=sample.stop==route.stops.size()-1;
+    const double face=sample.heading.x()<0?-1:1;
+    const bool hold=sample.phase==DevFest::Phase::Hold;
+    double bird=1,sheet=0,boat=0;
+    if(first&&sample.phase==DevFest::Phase::Arrival){sheet=1;bird=0;}
+    if(first&&hold){bird=smooth((p-.40)/.22);sheet=1-bird;}
+    const double boatStart=first?.78:.55;
+    if(last&&hold){boat=smooth((p-boatStart)/.2);bird*=1-boat;}
+    if(last&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap)){boat=1;bird=0;}
+    double visibility=1;
+    if(first&&sample.phase==DevFest::Phase::Arrival)visibility=smooth(p/.18);
+    if(last&&sample.phase==DevFest::Phase::Gap)visibility=1-smooth(p/.3);
+    auto point=sample.point;
+    const double flight=hold?0:1;
+    if(!hold)point.ry()-=std::sin(pi*p)*size*(boat>.5?.04:.22);
+    Glyph g{art,point,size,boat>.5?std::sin(sample.time*2)*.04:std::clamp(sample.heading.y()*face,-.45,.45)*.23,face,1,visibility};
+    if(sheet>.002){g.alpha=sheet*visibility;foldedSheet(g,hold?p/.62:0);}
+    if(bird>.002){g.alpha=bird*visibility;heronBody(g,std::sin(sample.time*3.1),flight);}
+    if(boat>.002){g.alpha=boat*visibility;paperBoat(g);for(int i=0;i<3;++i){const double w=.32+i*.13,shift=.06*std::sin(sample.time*2+i);g.line({-w+shift,.31+i*.09},{w+shift,.31+i*.09},.012,0,.38-i*.08);}}
+}
+void pinball(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
+    const auto &visit=route.visits[sample.visit];const double p=sample.progress;const bool last=sample.stop==route.stops.size()-1;
+    const double hold=sample.phase==DevFest::Phase::Hold?p:-1;
+    const double compression=hold>=0?smooth((hold-.42)/.14)*(1-smooth((hold-.71)/.12)):0;
+    for(int i=0;i<route.stops.size();++i){
+        if(route.stops.size()>10&&std::abs(i-sample.stop)>4)continue;
+        art.targets={route.stops[i].surface};Glyph bumper{art,route.stops[i].center+QPointF(0,-size*.1),size};
+        const double impact=i==sample.stop&&hold>=0?(1-smooth(hold/.2)):0;
+        const int sides=3+i%4;QPolygonF outer,inner;
+        for(int j=0;j<sides;++j){const double a=2*pi*j/sides-pi/2;outer<<QPointF(std::cos(a),std::sin(a))*(.30+impact*.05);inner<<QPointF(std::cos(a),std::sin(a))*.20;}
+        bumper.polygon(outer,i%2);bumper.polygon(inner,4);bumper.ellipse({0,0},.105,.105,2);bumper.ellipse({-.025,-.03},.035,.025,3);
+        if(impact>.01)for(int j=0;j<4;++j){const double a=pi*j/2+pi/4;bumper.line(QPointF(std::cos(a),std::sin(a))*.37,QPointF(std::cos(a),std::sin(a))*(.4+.18*impact),.025,2,impact);}
+    }
+    targetVisit(art,route,sample);
+    const double face=visit.exit.x()<visit.center.x()?-1:1;
+    Glyph spring{art,visit.center,size,0,face};
+    spring.box(.29,.45,.32,.075,5);spring.box(.31,.49,.28,.035,0);
+    QPolygonF coils;for(int i=0;i<=10;++i)coils<<QPointF(.45+(i==0||i==10?0:(i%2?.075:-.075)),.45-(.24-.13*compression)*i/10);
+    spring.stroke(coils,.025,3);spring.box(.29,.18+.13*compression,.32,.045,2);
+    portal(art,visit.exit,visit.exit-visit.center,size*.82,sample.phase==DevFest::Phase::Hold?smooth((p-.6)/.2):1,0);
+    QPointF point=sample.point;
+    double radius=size*.19,visibility=1;
+    if(sample.phase==DevFest::Phase::Arrival)point+=QPointF(-face*size*.32*p,-size*(.1*p+.18*std::sin(pi*p)));
+    if(hold>=0){
+        const QPointF hit=visit.center+QPointF(-face*size*.32,-size*.1),bank=visit.center+QPointF(-face*size*.39,-size*.48),plunger=visit.center+QPointF(face*size*.45,size*(.0+.13*compression));
+        if(p<.2)point=mix(hit,bank,smooth(p/.2));
+        else if(p<.43)point=mix(bank,plunger,smooth((p-.2)/.23));
+        else if(p<.72)point=plunger;
+        else point=mix(plunger,visit.center,smooth((p-.72)/.28));
+        if(last&&p>.72){point=mix(plunger,visit.center+QPointF(0,size*.69),smooth((p-.72)/.28));radius*=1-smooth((p-.8)/.2);}
+    }
+    if(sample.phase==DevFest::Phase::Departure)point.ry()-=size*.38*std::sin(pi*p);
+    if(last&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap))visibility=0;
+    if(sample.stop==0&&sample.phase==DevFest::Phase::Arrival)visibility=smooth(p/.15);
+    if(last){spring.line({-.25,.62},{.25,.62},.035,1);spring.line({-.19,.68},{.19,.68},.025,0,.6);}
+    if(visibility>.002&&radius>.01){art.ellipse(point,radius,radius,3,visibility);art.ellipse(point+QPointF(radius*.2,radius*.22),radius*.72,radius*.67,0,visibility);art.ellipse(point+QPointF(-radius*.33,-radius*.38),radius*.33,radius*.25,3,visibility);art.ellipse(point+QPointF(-radius*.47,-radius*.46),radius*.095,radius*.09,4,visibility);}
+}
+void geckoHead(Glyph &g) {
+    g.ellipse({.31,0},.19,.15,6);g.ellipse({.45,.015},.09,.105,6);
+    g.ellipse({.30,-.135},.075,.075,2);g.ellipse({.33,-.14},.031,.049,4);g.ellipse({.344,-.158},.012,.014,3);
+    g.ellipse({.34,.12},.06,.06,2);g.ellipse({.362,.12},.025,.039,4);g.ellipse({.37,.102},.009,.012,3);
+    g.line({.43,.045},{.51,.03},.012,4);g.ellipse({.47,-.025},.012,.012,4);
+}
+void geckoBody(Glyph &g,double gait,double grip) {
+    QPolygonF tail;
+    const QPointF a(-.24,.01),b(-.54,.26),c(-.91,-.28+std::sin(gait*.35)*.07),d(-.64,-.37);
+    for(int i=0;i<=9;++i){const double t=i/9.0,q=1-t;tail<<a*(q*q*q)+b*(3*q*q*t)+c*(3*q*t*t)+d*(t*t*t);}
+    for(int i=1;i<tail.size();++i)g.line(tail[i-1],tail[i],.14*(1-double(i)/tail.size())+.008,6);
+    for(int leg=0;leg<4;++leg){
+        const double side=leg%2?1:-1,x=leg<2?.14:-.23,step=std::sin(gait+(leg==0||leg==3?0:pi))*.075*(1-grip*.7);
+        const QPointF shoulder(x,side*.08),elbow(x-.10+step,side*.27),foot(x+.10+step,side*.37);
+        g.line(shoulder,elbow,.082,1);g.line(elbow,foot,.064,6);g.ellipse(foot,.053,.05,6);
+        for(int toe=0;toe<3;++toe){const QPointF end=foot+QPointF((toe-1)*.075+.035,side*(.105-std::abs(toe-1)*.025));g.line(foot,end,.022,6);g.ellipse(end,.025,.02,3,.9);}
+    }
+    g.ellipse({-.07,.015},.32,.16,6);g.ellipse({-.1,.045},.26,.09,0,.6);
+    g.polygon({{-.3,-.015},{-.13,-.07},{-.13,.015}},1,.75);g.polygon({{-.13,-.07},{.03,-.025},{-.13,.015}},1,.75);
+    g.polygon({{.03,-.025},{.16,-.07},{.22,.015}},1,.75);g.polygon({{.03,-.025},{.22,.015},{.04,.055}},1,.75);
+    for(int i=0;i<3;++i)g.ellipse({-.22+i*.14,-.085},.022,.025,3,.8);
+    geckoHead(g);
+}
+void gecko(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
+    const auto &visit=route.visits[sample.visit];const double p=sample.progress;
+    targetVisit(art,route,sample);
+    auto point=sample.point;QPointF heading=sample.heading;
+    if(sample.phase==DevFest::Phase::Hold){
+        const auto incoming=DevFest::direction(visit.center-visit.entry),outgoing=DevFest::direction(visit.exit-visit.center);
+        const double start=std::atan2(incoming.y(),incoming.x()),turn=std::remainder(std::atan2(outgoing.y(),outgoing.x())-start,2*pi);
+        const double angle=start+turn*smooth(p/.3);heading={std::cos(angle),std::sin(angle)};
+        point+=QPointF(0,std::sin(p*2*pi)*size*.015);
+    }
+    double alpha=1;if(route.stops.size()==1&&sample.phase==DevFest::Phase::Arrival)alpha=smooth(p/.16);
+    Glyph g{art,point,size,std::atan2(heading.y(),heading.x()),1,1,alpha};
+    geckoBody(g,sample.time*6,sample.phase==DevFest::Phase::Hold?1:0);
+    // A brief separate eye/toe peek precedes the incoming body across a broad
+    // gap. It remains clipped to the destination's real edge.
+    if(sample.phase==DevFest::Phase::Gap&&visit.gapDistance>size*.7){
+        const double peek=smooth((p-.42)/.19)*(1-smooth((p-.82)/.18));
+        if(peek>.002){art.targets={route.stops[sample.next].surface};const auto inward=DevFest::direction(route.stops[sample.next].center-visit.nextEntry);
+            Glyph head{art,visit.nextEntry-inward*(size*.25),size,std::atan2(inward.y(),inward.x()),1,1,peek};geckoHead(head);
+            for(int side:{-1,1})for(int toe=0;toe<3;++toe)head.line({.24,side*.18},{.34+toe*.035,side*(.2+toe*.04)},.022,6);
+        }
+    }
+}
+Frame devfestFrame(const Settings &settings,const QVector<Surface> &surfaces,double time) {
+    Frame result;if(settings.brightness<=0||surfaces.isEmpty())return result;
+    struct Cache {QVector<Surface> surfaces;int effect=0,gapSpeed=0;bool reverse=false;DevFest::Route route;};static thread_local Cache cache;
+    bool same=cache.effect==settings.effect&&cache.gapSpeed==settings.gapSpeed&&cache.reverse==settings.routeReverse&&cache.surfaces.size()==surfaces.size();
+    for(int i=0;same&&i<surfaces.size();++i){const auto &a=cache.surfaces[i],&b=surfaces[i];same=a.id==b.id&&a.instanceIndex==b.instanceIndex&&a.projection==b.projection&&a.boundary==b.boundary&&a.cells==b.cells&&a.mesh==b.mesh;}
+    if(!same){cache.surfaces=surfaces;cache.effect=settings.effect;cache.gapSpeed=settings.gapSpeed;cache.reverse=settings.routeReverse;cache.route=DevFest::makeRoute(settings,surfaces);}
+    const auto &route=cache.route;if(route.visits.isEmpty())return result;
+    const auto sample=DevFest::sample(route,time);const double size=std::clamp(settings.actorSize,32,240);
+    Art art{result,surfaces,artPanels(surfaces),settings,{}};
+    switch(settings.effect){
+        case 3:result.stage=sample.phase==DevFest::Phase::Gap?"Courier crossing":"Portal Courier";courier(art,route,sample,size);break;
+        case 4:result.stage=sample.returning?"Returning acknowledgement":"Pixel Relay";relay(art,route,sample,size);break;
+        case 5:result.stage=sample.stop==route.stops.size()-1&&sample.phase==DevFest::Phase::Departure?"Paper boat":"Foldwing Heron";heron(art,route,sample,size);break;
+        case 6:result.stage=sample.phase==DevFest::Phase::Gap?"Portal crossing":"Pinball Portals";pinball(art,route,sample,size);break;
+        case 7:result.stage=sample.phase==DevFest::Phase::Gap?"Edge peek":"Stencil Gecko";gecko(art,route,sample,size);break;
+    }
+    // One quiet reset beat closes the whole performance, including stationary
+    // flags/portals. The scene never snaps a different prop into view at wrap.
+    const double envelope=smooth(sample.time/.38)*(1-smooth((sample.time-(route.period-.38))/.38));
+    if(envelope<1)for(auto &shape:result.shapes)shape.color.setAlphaF(shape.color.alphaF()*envelope);
+    result.shapes.erase(std::remove_if(result.shapes.begin(),result.shapes.end(),[](const Primitive &shape){return shape.color.alpha()==0;}),result.shapes.end());
+    return result;
+}
 }
 
 Frame frame(const Settings &settings,const QVector<Surface> &input,double elapsed) {
     Frame out;
-    if(settings.effect<1 || settings.effect>2 || input.isEmpty()) return out;
+    if(settings.effect<1 || settings.effect>7 || input.isEmpty()) return out;
     const double time=std::isfinite(elapsed)?std::max(0.0,elapsed):0.0;
     QVector<Surface> surfaces;
     for(const auto &s:input) if(!s.id.isEmpty()) {
@@ -445,12 +812,20 @@ Frame frame(const Settings &settings,const QVector<Surface> &input,double elapse
         if(sanitized.mesh.isEmpty())QTransform::quadToQuad({{0,0},{1,0},{1,1},{0,1}},sanitized.boundary,sanitized.projection);
         surfaces.append(std::move(sanitized));
     }
-    std::sort(surfaces.begin(),surfaces.end(),[](const Surface &a,const Surface &b){return a.id==b.id?a.instanceIndex<b.instanceIndex:a.id<b.id;});
-    surfaces.erase(std::unique(surfaces.begin(),surfaces.end(),[](const Surface &a,const Surface &b){return a.id==b.id&&a.instanceIndex==b.instanceIndex;}),surfaces.end());
+    if(settings.effect<=2){
+        std::sort(surfaces.begin(),surfaces.end(),[](const Surface &a,const Surface &b){return a.id==b.id?a.instanceIndex<b.instanceIndex:a.id<b.id;});
+        surfaces.erase(std::unique(surfaces.begin(),surfaces.end(),[](const Surface &a,const Surface &b){return a.id==b.id&&a.instanceIndex==b.instanceIndex;}),surfaces.end());
+    }else{
+        // Scene has resolved ordered routeUid membership. Keep that order and
+        // the transient instance address even when old files have duplicate IDs.
+        QSet<QString> addresses;
+        surfaces.erase(std::remove_if(surfaces.begin(),surfaces.end(),[&](const Surface &s){const auto key=s.id+QChar(0x1f)+QString::number(s.instanceIndex);if(addresses.contains(key))return true;addresses.insert(key);return false;}),surfaces.end());
+    }
     // The practical mapper has small groups. Limit exceptional/malformed input
     // so route search and the minimum per-surface geometry are also bounded.
     if(surfaces.size()>128) surfaces.resize(128);
     if(surfaces.isEmpty()) return out;
+    if(settings.effect>=3)return devfestFrame(settings,surfaces,time);
     const int count=int(surfaces.size());
     Builder builder{out};
     if(settings.effect==2) {

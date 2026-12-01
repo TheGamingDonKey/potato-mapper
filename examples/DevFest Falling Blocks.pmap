@@ -1,0 +1,71 @@
+{
+  "format": "PotatoMapper",
+  "version": 5,
+  "width": 1920,
+  "height": 1080,
+  "surfaces": [
+    {
+      "id": "devfest-arcade",
+      "routeUid": "devfest-arcade",
+      "name": "DevFest Arcade",
+      "media": "",
+      "pattern": 28,
+      "patternSpeed": 100,
+      "patternSize": 24,
+      "patternPlaying": true,
+      "devfestTitle": "DEVFEST / 2026",
+      "fxDensity": 32,
+      "fxFlow": 70,
+      "fxAngle": 0,
+      "fxPalette": 0,
+      "fxEdge": 0,
+      "fxReverse": false,
+      "brightness": 100,
+      "opacity": 100,
+      "blend": 0,
+      "corners": [
+        [
+          0.08,
+          0.04
+        ],
+        [
+          0.92,
+          0.04
+        ],
+        [
+          0.92,
+          0.96
+        ],
+        [
+          0.08,
+          0.96
+        ]
+      ],
+      "cells": 1,
+      "mesh": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "visible": true,
+      "locked": false,
+      "fit": 0
+    }
+  ],
+  "dynamic": {
+    "effect": 0
+  }
+}

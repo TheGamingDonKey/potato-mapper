@@ -44,6 +44,7 @@ struct Surface {
     int patternSize = 18;
     bool patternPlaying = true;
     bool subjectOnly = false;
+    QString devfestTitle = QStringLiteral("DEVFEST / 2026");
     double patternPhase = 0;
     FxLook fx;
     int brightness = 100;
@@ -166,6 +167,7 @@ public:
     void undo();
     void redo();
     QJsonObject json(const QString &base = {}) const;
+    static bool validateDocument(const QJsonObject &,const QString &base,QString &error);
     bool restore(const QJsonObject &, const QString &base, QString &error, bool restartDynamic=false);
     bool save(const QString &path, QString &error);
     bool load(const QString &path, QString &error);
@@ -174,6 +176,7 @@ signals:
     void structureChanged();
     void message(const QString &text);
 private:
+    static bool decodeDocument(const QJsonObject &,const QString &,QString &,QSize &,QVector<Surface> &,QVector<Connection> &);
     QByteArray savedDigest;
     QElapsedTimer animationClock;
     QHash<QString, MediaSource*> mediaSources;

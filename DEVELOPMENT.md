@@ -1,6 +1,14 @@
 # Development handoff
 
-## Current handoff — Christmas cutouts 0.9.14
+## Current handoff — DevFest 2026, 0.9.15
+
+Source: `C:\Users\mrbos\Downloads\Potato Mapper`; branch `codex/devfest-2026`. Reuse the existing Qt 6.10.3 kit and `out/build-desktop`; build with CMake and package with `package.ps1 -BuildDirectory out/build-desktop`. The normal launcher is `app/PotatoMapper.exe`. Version 0.9.15 is installed with 0.9.14 retained; publication is in progress.
+
+Ten original scenes extend the existing C++/Qt/OpenGL renderer and preserve the 0.8.8 arrangement. Five routed overlays use ordered stable surface identities, output-pixel sizing, clipped mesh geometry and explicit travel across gaps. Five panel scenes append pattern IDs 28–32. The toolbar collection menu, browser thumbnails, route chooser, route controls and three bundled examples are included. Event projects use schema 5 with compatible historical recovery selection. [Implementation and evidence](docs/0.9.15-devfest-2026.md).
+
+The final native suite passed 205 checks; route, falling-block, geometry, scene and project checks passed. The actual portable EXE opened with a Windows-only PATH and verified all 112 packaged files. A synthetic 0.9.14 → 0.9.15 → 0.9.14 update/reopen preserved media and byte-exact schema-4 recovery, including interrupted/incomplete updates and a long Unicode staging path. All 23 protected project/index/media hashes remained unchanged through installation. Storage is approximately 2.04 GB against the 2.5 GB cap. Evidence: `out/devfest-check`. No physical-projector rehearsal or Store certification is claimed. Next: publish this exact package and rehearse the actual event layout.
+
+## Previous handoff — Christmas cutouts 0.9.14
 
 The portable Windows editor builds from this checkout using the existing Qt kit and `out/build-desktop`. Run `package.ps1 -BuildDirectory out/build-desktop` for the Windows EXE and ZIP. Use `app/PotatoMapper.exe` for the installed copy. The release branch is `codex/christmas-cutouts`.
 

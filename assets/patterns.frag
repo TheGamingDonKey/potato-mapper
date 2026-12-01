@@ -58,7 +58,7 @@ void finishColor(){
     if(pattern>0){
         // Seasonal illustrations keep their shadows, ribs and facial detail
         // when a colour preset is selected. Older effects retain their tint.
-        if(pattern>=14&&pattern<=27&&palette!=0)
+        if(pattern>=14&&pattern<=32&&palette!=0)
             color.rgb=selectedTint(vec3(1.0))*dot(color.rgb,vec3(.25,.60,.15));
         else color.rgb=selectedTint(color.rgb);
         if(edgeFade>0.0){float edge=min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y));color.a*=smoothstep(0.0,edgeFade,edge);}
@@ -591,9 +591,11 @@ void seasonWorkshop(inout vec3 ink,vec2 p,vec2 extent,float seconds,float cycle)
 vec3 christmasScene(vec2 p,vec2 extent,float turn);
 vec4 christmasCutout(vec2 p,vec2 extent,float turn);
 vec4 sleighFlight(vec2 routeUv,vec2 routeExtent,float turn);
+vec4 devfestScene(vec2 metric,vec2 patternUv);
 void main(){
     vec2 metric=rotatePoint((uv-.5)*vec2(1.0,1.0/surfaceAspect),angle);
     vec2 patternUv=metric*vec2(1.0,surfaceAspect)+.5;
+    if(pattern>=28&&pattern<=32){color=devfestScene(metric,patternUv);finishColor();return;}
     if(pattern==27){
         if(flightArtSize<=0.0){color=vec4(0.0);return;}
         vec2 size=max(flightBounds.zw,vec2(.000001));

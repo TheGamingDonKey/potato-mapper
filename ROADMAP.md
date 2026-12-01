@@ -1,5 +1,13 @@
 # Potato Mapper roadmap
 
+## DevFest 2026 · 0.9.15
+
+- [x] Implement ten distinct scenes, native sideways collection menu, editable routes, rendered thumbnails and three examples without moving existing controls. [Implementation](docs/0.9.15-devfest-2026.md).
+- [x] Validate native motion, clipping, transparent overlays, route changes, editor/output agreement, undo/reopen and old-format recovery. Final native suite: 205 checks; falling-block replay: 5,760 samples.
+- [x] Package and install 0.9.15 with 0.9.14 retained. Verify the real Windows EXE opens from its download folder, saved work survives upgrade/rollback, and 23 protected hashes remain unchanged. About 2.04 GB used under the 2.5 GB cap.
+- [ ] Publish the reviewed source and tested Windows downloads; update the public site.
+- [ ] Rehearse on the actual projector and event panels; adjust actor size, routing, focus and black level for the room.
+
 ## Christmas cutouts · 0.9.14
 
 - [x] Build Santa's shared flight and the optional foreground artwork for the four existing Christmas scenes. Verify mapped seams, unlit gaps, staggered panels and transparent overlay compositing in the extracted projector framebuffer. [Native checks](tests/cutout-check.h).
