@@ -30,6 +30,7 @@ signals:
     void viewChanged(double zoom);
     void graphicsInitialized(const QString &description);
     void surfaceContextMenuRequested(int index, const QPoint &globalPosition);
+    void animationRequested(int catalogKey);
 protected:
     void contextMenuEvent(QContextMenuEvent *) override;
     void initializeGL() override;

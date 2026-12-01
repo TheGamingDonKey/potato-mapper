@@ -63,6 +63,7 @@ inline void writePreferences(QSettings &settings,const Preferences &preferences)
     settings.setValue("ui/theme",accent); // preserve the palette when using the prior runtime
 }
 inline QString category(int pattern){
+    if(isDevfestPattern(pattern))return QStringLiteral("devfest2026");
     if(pattern==16||pattern==17||pattern==19)return QStringLiteral("halloween");
     if(pattern==14||pattern==15||pattern==18||pattern==20)return QStringLiteral("autumn");
     if(pattern>=21&&pattern<=sleighFlightPattern)return QStringLiteral("christmas");

@@ -127,6 +127,7 @@ QJsonObject Surface::json(const QString &base) const {
     if(!path.isEmpty()&&!base.isEmpty())path=QDir(base).relativeFilePath(path);
     QJsonObject result{{"id",id},{"routeUid",routeUid},{"name",name},{"media",path},{"pattern",pattern},{"patternSpeed",patternSpeed},{"patternSize",patternSize},{"patternPlaying",patternPlaying},{"fxDensity",fx.density},{"fxFlow",fx.flow},{"fxAngle",fx.angle},{"fxPalette",fx.palette},{"fxEdge",fx.edge},{"fxReverse",fx.reverse},{"brightness",brightness},{"opacity",opacity},{"blend",blend},{"corners",cs},{"cells",cells},{"mesh",ms},{"visible",visible},{"locked",locked},{"fit",fit}};
     if(subjectOnly && hasChristmasScenery(pattern))result["subjectOnly"]=true;
+    if(isDevfestPattern(pattern))result["devfestTitle"]=devfestTitle;
     return result;
 }
 bool Surface::fromJson(const QJsonObject &j,const QString &base,Surface &s){
@@ -135,6 +136,7 @@ bool Surface::fromJson(const QJsonObject &j,const QString &base,Surface &s){
     s.cells=j["cells"].toInt(2);s.visible=j["visible"].toBool(true);s.locked=j["locked"].toBool();s.fit=std::clamp(j["fit"].toInt(),0,2);
     s.pattern=std::clamp(j["pattern"].toInt(),0,int(potatoPatterns().size())-1);s.patternSpeed=std::clamp(j["patternSpeed"].toInt(100),0,300);s.patternSize=std::clamp(j["patternSize"].toInt(18),5,45);s.patternPlaying=j["patternPlaying"].toBool(true);
     s.subjectOnly=hasChristmasScenery(s.pattern) && j["subjectOnly"].toBool();
+    s.devfestTitle=j["devfestTitle"].toString(QStringLiteral("DEVFEST / 2026")).left(48);
     if(s.pattern==sleighFlightPattern)s.patternPhase=sleighOpeningPhase;
     s.blend=std::clamp(j["blend"].toInt(),0,2);
     s.fx.density=std::clamp(j["fxDensity"].toInt(potatoPatternDensity(s.pattern)),4,80);s.fx.flow=std::clamp(j["fxFlow"].toInt(potatoPatternDefaultFlow(s.pattern)),0,100);s.fx.angle=std::clamp(j["fxAngle"].toInt(),-180,180);
@@ -158,7 +160,7 @@ Scene::Scene(QObject *parent):QObject(parent){
         }
         for(auto &s:surfaces)if(s.pattern && (s.visible || s.pattern==sleighFlightPattern) && s.patternPlaying && s.patternSpeed){
             s.patternPhase+=dt*s.patternSpeed/100.0*(s.fx.reverse?-1.0:1.0);
-            if(s.visible && !dynamicSurface(s.id))animated=true;
+            if(s.visible && (isDevfestRoute(dynamic.effect)||!dynamicSurface(s.id)))animated=true;
         }
         if(dynamic.effect&&dynamic.playing&&!dynamicSurfaces.isEmpty()){
             dynamicElapsed+=dt*dynamic.speed/100.0;
@@ -203,7 +205,8 @@ const Scene::DynamicGeometry &Scene::dynamicGeometry(){
     auto &geometry=cachedDynamicGeometry;geometry.vertices.clear();geometry.ranges.clear();geometry.vertices.reserve(20000);
     for(int surfaceIndex=0;surfaceIndex<surfaces.size();++surfaceIndex){
         const auto &s=surfaces[surfaceIndex];
-        if(!s.visible||!dynamicSurface(s.id))continue;
+        const auto routeId=isDevfestRoute(dynamic.effect)?s.routeUid:s.id;
+        if(!s.visible||!dynamicSurface(routeId))continue;
         bool regular=s.mesh.size()==(s.cells+1)*(s.cells+1);
         for(int i=0;regular&&i<s.mesh.size();++i){
             const QPointF expected(double(i%(s.cells+1))/s.cells,double(i/(s.cells+1))/s.cells);
@@ -220,9 +223,10 @@ const Scene::DynamicGeometry &Scene::dynamicGeometry(){
         };
         double aspect=1;for(const auto &surface:dynamicSurfaces)if(surface.instanceIndex==surfaceIndex||(surface.instanceIndex<0&&surface.id==s.id)){aspect=surface.aspect;break;}
         PotatoDynamic::Surface physical;physical.projection=s.transform()*QTransform::fromScale(outputSize.width(),outputSize.height());physical.cells=s.cells;physical.mesh=s.mesh;
-        for(const auto &shape:dynamicFrame.shapes)if(shape.surfaceId==s.id&&(shape.surfaceInstance<0||shape.surfaceInstance==surfaceIndex)&&shape.points.size()>=2){
+        for(const auto &shape:dynamicFrame.shapes)if(shape.surfaceId==routeId&&(shape.surfaceInstance<0||shape.surfaceInstance==surfaceIndex)&&shape.points.size()>=2){
             const auto &points=shape.points;
             if(shape.filled)for(int i=1;i+1<points.size();++i)triangle(points[0],points[i],points[i+1],shape.color,1);
+            if(shape.width<=0&&shape.outputWidth<=0)continue;
             for(int layer=0;layer<2;++layer){
                 const double width=shape.width*(layer?1:3.2),alpha=layer?1:.13;
                 const int count=shape.closed&&points.size()>2?int(points.size()):int(points.size())-1;
@@ -245,14 +249,15 @@ void Scene::rebuildDynamic(){
     ++mappingRevision;
     QStringList previous;for(const auto &s:dynamicSurfaces)previous<<s.id;
     dynamicSurfaces.clear();
-    for(int surfaceIndex=0;surfaceIndex<surfaces.size();++surfaceIndex){const auto &s=surfaces[surfaceIndex];if(!s.visible||!dynamic.members.contains(s.id))continue;
+    for(int surfaceIndex=0;surfaceIndex<surfaces.size();++surfaceIndex){const auto &s=surfaces[surfaceIndex];const auto id=isDevfestRoute(dynamic.effect)?s.routeUid:s.id;if(!s.visible||!dynamic.members.contains(id))continue;
         const auto pixel=[this](QPointF p){return QPointF(p.x()*outputSize.width(),p.y()*outputSize.height());};
         const auto t=s.transform();QPolygonF boundary;
         for(const auto uv:QPolygonF{{0,0},{1,0},{1,1},{0,1}})boundary<<pixel(t.map(s.sample(uv.x(),uv.y())));
         const double w=(QLineF(boundary[0],boundary[1]).length()+QLineF(boundary[3],boundary[2]).length())/2;
         const double h=(QLineF(boundary[0],boundary[3]).length()+QLineF(boundary[1],boundary[2]).length())/2;
-        dynamicSurfaces.append({s.id,boundary,std::clamp(w/std::max(h,.001),.05,20.0),t*QTransform::fromScale(outputSize.width(),outputSize.height()),s.cells,s.mesh,surfaceIndex});
+        dynamicSurfaces.append({id,boundary,std::clamp(w/std::max(h,.001),.05,20.0),t*QTransform::fromScale(outputSize.width(),outputSize.height()),s.cells,s.mesh,surfaceIndex});
     }
+    if(isDevfestRoute(dynamic.effect))std::stable_sort(dynamicSurfaces.begin(),dynamicSurfaces.end(),[this](const auto &a,const auto &b){return dynamic.members.indexOf(a.id)<dynamic.members.indexOf(b.id);});
     QStringList next;for(const auto &s:dynamicSurfaces)next<<s.id;
     previous.sort();next.sort();
     if(previous!=next)dynamicElapsed=0;
@@ -290,6 +295,7 @@ void Scene::touch(bool structure){
     QSet<QString> routes;
     for(auto &surface:surfaces){if(surface.routeUid.isEmpty()||routes.contains(surface.routeUid))surface.routeUid=QUuid::createUuid().toString(QUuid::WithoutBraces);routes.insert(surface.routeUid);}
     connections.erase(std::remove_if(connections.begin(),connections.end(),[&](const auto &c){return !routes.contains(c.a)||!routes.contains(c.b);}),connections.end());
+    if(isDevfestRoute(dynamic.effect))dynamic.members.erase(std::remove_if(dynamic.members.begin(),dynamic.members.end(),[&](const auto &id){return !routes.contains(id);}),dynamic.members.end());
     if(const Surface *flight=current();flight && flight->pattern==sleighFlightPattern){
         for(auto &panel:surfaces)if(&panel!=flight && panel.pattern==sleighFlightPattern)matchSleighFlight(panel,*flight);
     }
@@ -380,21 +386,27 @@ QJsonObject Scene::json(const QString &base) const {
     const bool modern=!actorsPlaying||actorSpeed!=100||actorSize!=100||wizardActors||boundaryActors||!connections.isEmpty()||std::any_of(surfaces.begin(),surfaces.end(),[](const Surface &s){return s.pattern>=19;});
     const bool actorControls=!actorsPlaying||actorSpeed!=100||actorSize!=100;
     const bool needsCutouts=std::any_of(surfaces.cbegin(),surfaces.cend(),[](const Surface &s){return s.pattern==sleighFlightPattern || (s.subjectOnly && hasChristmasScenery(s.pattern));});
-    QJsonObject result{{"format","PotatoMapper"},{"version",needsCutouts?4:actorControls?3:modern?2:1},{"width",outputSize.width()},{"height",outputSize.height()},{"surfaces",items},{"dynamic",dynamic.json()}};
+    const bool devfest=isDevfestRoute(dynamic.effect)||std::any_of(surfaces.cbegin(),surfaces.cend(),[](const Surface &s){return isDevfestPattern(s.pattern);});
+    QJsonObject result{{"format","PotatoMapper"},{"version",devfest?5:needsCutouts?4:actorControls?3:modern?2:1},{"width",outputSize.width()},{"height",outputSize.height()},{"surfaces",items},{"dynamic",dynamic.json()}};
     if(modern){result["connections"]=links;result["boundaryActors"]=boundaryActors;result["wizardActors"]=wizardActors;result["actorsPlaying"]=actorsPlaying;result["actorSpeed"]=actorSpeed;result["actorSize"]=actorSize;}
     return result;
 }
-bool Scene::restore(const QJsonObject &j,const QString &base,QString &error,bool restartDynamic){
+bool Scene::decodeDocument(const QJsonObject &j,const QString &base,QString &error,QSize &size,QVector<Surface> &restored,QVector<Connection> &restoredConnections){
     if(!PotatoProjects::validateDocument(j,error))return false;
-    QSize size(j["width"].toInt(),j["height"].toInt());
+    if(j["version"].toInt()<5){
+        bool eventData=isDevfestRoute(j["dynamic"].toObject()["effect"].toInt());
+        for(const auto &value:j["surfaces"].toArray())eventData|=isDevfestPattern(value.toObject()["pattern"].toInt());
+        if(eventData){error="DevFest animations require project format 5. Current project kept.";return false;}
+    }
+    size=QSize(j["width"].toInt(),j["height"].toInt());
     if(size.width()<1||size.height()<1||size.width()>16384||size.height()>16384){error="Invalid output size.";return false;}
-    QVector<Surface> restored;
+    restored.clear();
     int surfaceIndex=0;
     for(auto v:j["surfaces"].toArray()){Surface s;if(!Surface::fromJson(v.toObject(),base,s)){error=QString("Surface %1 (%2) has invalid corners or mesh points. The current project was kept.").arg(++surfaceIndex).arg(v.toObject()["name"].toString("unnamed"));return false;}restored.append(s);++surfaceIndex;}
     for(const auto &v:j["surfaces"].toArray()){const double id=v.toObject()["pattern"].toDouble();if(!std::isfinite(id)||id!=std::floor(id)||id<0||id>=potatoPatterns().size()){error="This project uses an unsupported animation ID. Current project kept.";return false;}}
     QSet<QString> routeIds;
     for(auto &s:restored){if(s.routeUid.isEmpty()||routeIds.contains(s.routeUid)){if(j["version"].toInt()>=2){error="Duplicate or empty surface route identity.";return false;}s.routeUid=QUuid::createUuid().toString(QUuid::WithoutBraces);}routeIds.insert(s.routeUid);}
-    QVector<Connection> restoredConnections;
+    restoredConnections.clear();
     if(j.contains("connections")&&!j["connections"].isArray()){error="Invalid connections.";return false;}
     for(const auto &value:j["connections"].toArray()){
         const auto o=value.toObject();Connection c{o["a"].toString(),o["b"].toString(),o["edgeA"].toInt(-1),o["edgeB"].toInt(-1),o["beginB"].toDouble(-1),o["endB"].toDouble(-1),o["tied"].toBool()};
@@ -406,6 +418,14 @@ bool Scene::restore(const QJsonObject &j,const QString &base,QString &error,bool
         for(const auto &other:restoredConnections)if(overlap(c,other)){error="Overlapping connections.";return false;}
         restoredConnections<<c;
     }
+    return true;
+}
+bool Scene::validateDocument(const QJsonObject &j,const QString &base,QString &error){
+    QSize size;QVector<Surface> surfaces;QVector<Connection> connections;return decodeDocument(j,base,error,size,surfaces,connections);
+}
+bool Scene::restore(const QJsonObject &j,const QString &base,QString &error,bool restartDynamic){
+    QSize size;QVector<Surface> restored;QVector<Connection> restoredConnections;
+    if(!decodeDocument(j,base,error,size,restored,restoredConnections))return false;
     surfaces=restored;connections=restoredConnections;boundaryActors=j["boundaryActors"].toBool();wizardActors=j["wizardActors"].toBool();actorsPlaying=j["actorsPlaying"].toBool(true);actorSpeed=std::clamp(j["actorSpeed"].toInt(100),10,300);actorSize=std::clamp(j["actorSize"].toInt(100),50,200);actorElapsed=0;outputSize=size;selected=surfaces.isEmpty()?-1:0;
     const Surface *flight=nullptr;
     for(auto &panel:surfaces)if(panel.pattern==sleighFlightPattern){

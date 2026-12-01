@@ -16,11 +16,13 @@
 #include "../tests/seasonal-check.h"
 #include "../tests/christmas-check.h"
 #include "../tests/cutout-check.h"
+#include "../tests/devfest-check.h"
 #include "../tests/connections-check.h"
 #include "../tests/studio-check.h"
 #include "../tests/material-ui-check.h"
 #include "dynamic-ui.h"
 #include "projects.h"
+#include "project-recovery.h"
 #include "launcher-refresh.h"
 #include "entrance.h"
 #include "../tests/appearance-check.h"
@@ -33,6 +35,8 @@
 #include <QMenuBar>
 #include <QMenu>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QToolButton>
 #include <QWidgetAction>
 #include <QInputDialog>
 #include <QProgressBar>
@@ -105,7 +109,11 @@ public:
         action("Save as",QKeySequence("Ctrl+Shift+S"),[this]{save(true);});bar->addSeparator();
         action("Undo",QKeySequence::Undo,[this]{scene.undo();});action("Redo",QKeySequence::Redo,[this]{scene.redo();});bar->addSeparator();
         action("+ Surface",QKeySequence("Ctrl+N, S"),[this]{scene.add();});action("Load media",QKeySequence("Ctrl+I"),[this]{loadMedia();});
-        action("Potato FX",{},[this]{showSidebarSection(fxSection);})->setObjectName("openPotatoFx");
+        auto *fxAction=action("Potato FX",{},[this]{showSidebarSection(fxSection);});fxAction->setObjectName("openPotatoFx");
+        auto *collections=new QMenu(this);auto *eventMenu=collections->addMenu("DevFest 2026");eventMenu->setObjectName("devfestMenu");
+        for(const auto &entry:devfestEntries){if(entry.id==28)eventMenu->addSeparator();auto *a=eventMenu->addAction(QString::fromUtf8(entry.name));a->setObjectName(QString(entry.routed?"devfestRoute%1":"devfestPattern%1").arg(entry.id));a->setToolTip(QString::fromUtf8(entry.description));connect(a,&QAction::triggered,this,[this,key=devfestCatalogKey(entry)]{chooseAnimation(key);});}
+        collections->addSeparator();collections->addAction("Browse all animations…",this,[this]{showAnimationBrowser();});
+        if(auto *fxButton=qobject_cast<QToolButton*>(bar->widgetForAction(fxAction))){fxButton->setMenu(collections);fxButton->setPopupMode(QToolButton::MenuButtonPopup);}
         action("Dynamic FX",{},[this]{showDynamicControls();});
         addToolBarBreak();
         auto *outputBar=addToolBar("Projector output");outputBar->setObjectName("outputToolbar");outputBar->setMovable(false);outputBar->setFloatable(false);
@@ -151,6 +159,7 @@ public:
         connect(list,&QListWidget::customContextMenuRequested,this,[this](const QPoint &pos){const auto *item=list->itemAt(pos);if(item)surfaceMenu(list->row(item),list->viewport()->mapToGlobal(pos));});
         connect(list,&QListWidget::itemDoubleClicked,this,[this]{renameSelected();});
         connect(canvas,&Canvas::surfaceContextMenuRequested,this,[this](int index,const QPoint &pos){surfaceMenu(index,pos);});
+        connect(canvas,&Canvas::animationRequested,this,[this](int key){chooseAnimation(key);});
         auto *surfaceButtons=new QHBoxLayout;
         auto button=[this](const QString &text,std::function<void()> fn){auto *b=new QPushButton(text);connect(b,&QPushButton::clicked,this,fn);return b;};
         surfaceButtons->addWidget(button("Duplicate",[this]{if(auto *s=scene.current()){scene.checkpoint();Surface copy=*s;copy.id=QUuid::createUuid().toString(QUuid::WithoutBraces);copy.name+=" copy";for(auto &p:copy.corners)p+=QPointF(.025,.025);scene.surfaces.append(copy);scene.selected=int(scene.surfaces.size())-1;scene.touch(true);}}));
@@ -216,6 +225,8 @@ public:
         connect(subjectOnly,&QCheckBox::toggled,this,[this](bool enabled){scene.setSubjectOnly(scene.selected,enabled);});
         flightHint=new QLabel("Apply this flight to each surface Santa should cross. Speed, size and direction follow the same sleigh.");
         flightHint->setWordWrap(true);patternForm->addRow(flightHint);
+        devfestTitle=new QLineEdit;devfestTitle->setObjectName("devfestTitle");devfestTitle->setMaxLength(48);devfestTitle->setPlaceholderText("DEVFEST / 2026");devfestTitle->setToolTip("Use / to separate two short title lines.");patternForm->addRow(devfestTitle);
+        connect(devfestTitle,&QLineEdit::editingFinished,this,[this]{if(auto *s=scene.current();s&&s->pattern==28&&s->devfestTitle!=devfestTitle->text()){scene.checkpoint();s->devfestTitle=devfestTitle->text();scene.touch();}});
         auto updateLook=[this]{if(auto *s=scene.current();s&&s->pattern){auto look=s->fx;look.density=patternDensity->value();look.flow=patternFlow->value();look.angle=patternAngle->value();look.palette=patternPalette->currentIndex();look.edge=patternEdge->value();look.reverse=patternReverse->isChecked();scene.setFxLook(scene.selected,look);}};
         for(auto *spin:{patternDensity,patternFlow,patternAngle,patternEdge})connect(spin,qOverload<int>(&QSpinBox::valueChanged),this,[updateLook](int){updateLook();});
         connect(patternPalette,&QComboBox::currentIndexChanged,this,[updateLook](int){updateLook();});connect(patternReverse,&QCheckBox::toggled,this,[updateLook](bool){updateLook();});
@@ -270,12 +281,12 @@ public:
         auto *libraryBar=new QHBoxLayout;auto *libraryHeading=new QLabel("LIBRARY");libraryHeading->setObjectName("surfaceHeading");libraryBar->addWidget(libraryHeading);
         animationSearch=new QLineEdit;animationSearch->setObjectName("animationSearch");animationSearch->setPlaceholderText("Search animations…");animationSearch->setClearButtonEnabled(true);animationSearch->setAccessibleName("Search animations");animationSearch->setMaximumWidth(280);libraryBar->addWidget(animationSearch,1);
         animationCategory=new QComboBox;animationCategory->setObjectName("animationCategory");animationCategory->setAccessibleName("Animation category");
-        for(const auto &entry:QList<QPair<QString,QString>>{{"All","all"},{"Patterns","patterns"},{"Autumn","autumn"},{"Halloween","halloween"},{"Christmas","christmas"}})animationCategory->addItem(entry.first,entry.second);libraryBar->addWidget(animationCategory);
+        for(const auto &entry:QList<QPair<QString,QString>>{{"All","all"},{"Patterns","patterns"},{"Autumn","autumn"},{"Halloween","halloween"},{"Christmas","christmas"},{"DevFest 2026","devfest2026"}})animationCategory->addItem(entry.first,entry.second);libraryBar->addWidget(animationCategory);
         browserStatus=new QLabel;browserStatus->setObjectName("browserStatus");browserStatus->setMinimumWidth(0);browserStatus->setMaximumWidth(120);browserStatus->setMaximumHeight(34);browserStatus->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);libraryBar->addWidget(browserStatus,1);
-        applyAnimation=button("Apply to surface",[this]{if(auto *item=animationList->currentItem())scene.setPattern(scene.selected,item->data(Qt::UserRole).toInt());});applyAnimation->setObjectName("applyAnimation");libraryBar->addWidget(applyAnimation);browserSection->content->addLayout(libraryBar);
+        applyAnimation=button("Apply to surface",[this]{if(auto *item=animationList->currentItem())chooseAnimation(item->data(Qt::UserRole).toInt());});applyAnimation->setObjectName("applyAnimation");libraryBar->addWidget(applyAnimation);browserSection->content->addLayout(libraryBar);
         animationList=new StudioLibraryWidget;animationList->setObjectName("animationLibrary");animationList->setMinimumHeight(90);animationList->setViewMode(QListView::IconMode);animationList->setItemDelegate(new StudioLibraryDelegate(animationList));animationList->setIconSize({160,90});animationList->setGridSize({178,124});animationList->setResizeMode(QListView::Adjust);animationList->setMovement(QListView::Static);animationList->setWrapping(true);animationList->setFlow(QListView::LeftToRight);animationList->setWordWrap(false);animationList->setTextElideMode(Qt::ElideRight);animationList->setSpacing(4);animationList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);animationList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);animationList->setDragEnabled(true);animationList->setDragDropMode(QAbstractItemView::DragOnly);browserSection->content->addWidget(animationList,1);
         connect(animationSearch,&QLineEdit::textChanged,this,[this]{filterAnimations();});connect(animationCategory,&QComboBox::currentIndexChanged,this,[this]{filterAnimations();});
-        connect(animationList,&QListWidget::currentRowChanged,this,[this]{applyAnimation->setEnabled(scene.current()&&animationList->currentItem());});filterAnimations();
+        connect(animationList,&QListWidget::currentRowChanged,this,[this]{applyAnimation->setEnabled(scene.current()&&animationList->currentItem());applyAnimation->setText(animationList->currentItem()&&animationList->currentItem()->data(Qt::UserRole).toInt()>=1000?"Choose route panels…":"Apply to surface");});filterAnimations();
         auto *browserFooter=new QHBoxLayout;auto *browserHelp=new QLabel("Browse without changing your mapping. Apply to the selected surface or drag an animation onto the canvas.");browserHelp->setWordWrap(true);browserFooter->addWidget(browserHelp,1);
         auto *browserClose=new QPushButton("Close");browserClose->setObjectName("animationBrowserClose");connect(browserClose,&QPushButton::clicked,animationBrowserDialog,&QWidget::hide);browserFooter->addWidget(browserClose);browserDialogLayout->addLayout(browserFooter);
         connect(&scene,&Scene::structureChanged,this,[this]{refresh();});
@@ -294,7 +305,7 @@ public:
         auto *recentMenu=fileMenu->addMenu("Recent projects");
         connect(recentMenu,&QMenu::aboutToShow,this,[this,recentMenu]{recentMenu->clear();for(const auto &path:PotatoProjects::recent(potatoInstallRoot())){auto *a=recentMenu->addAction(QFileInfo(path).fileName());a->setToolTip(path);connect(a,&QAction::triggered,this,[this,path]{openProject(path);});}if(recentMenu->isEmpty())recentMenu->addAction("No recent projects")->setEnabled(false);});
         auto *examplesMenu=fileMenu->addMenu("Examples");
-        for(const auto &name:QStringList{"Hot-Ass Potato","Potato Focus","Maple Supper","Harvest Lanterns","Pumpkin Mischief","Ghost Parade","Rainlit Window","October Porch","Seasonal Studio","Connected Skeleton","Wizard Duel","Shared Snowfall","North Pole Express","Evergreen Overture","Clocktower Carols","Nutcracker Waltz","Santa's Sleigh Ride"}){auto *example=examplesMenu->addAction(name);connect(example,&QAction::triggered,this,[this,name]{if(!openProject(QDir(QCoreApplication::applicationDirPath()).filePath("examples/"+name+".pmap")))return;if(name=="Hot-Ass Potato"||name=="Potato Focus")showDynamicControls();else if(name=="Connected Skeleton"||name=="Wizard Duel")showSidebarSection(connectionsSection);else{fxSection->heading->setChecked(true);inspector->ensureWidgetVisible(fxSection);}});}
+        for(const auto &name:QStringList{"Hot-Ass Potato","Potato Focus","Maple Supper","Harvest Lanterns","Pumpkin Mischief","Ghost Parade","Rainlit Window","October Porch","Seasonal Studio","Connected Skeleton","Wizard Duel","Shared Snowfall","North Pole Express","Evergreen Overture","Clocktower Carols","Nutcracker Waltz","Santa's Sleigh Ride","DevFest Portal Courier","DevFest Staggered Gecko","DevFest Falling Blocks"}){auto *example=examplesMenu->addAction(name);connect(example,&QAction::triggered,this,[this,name]{if(!openProject(QDir(QCoreApplication::applicationDirPath()).filePath("examples/"+name+".pmap")))return;if(name=="Hot-Ass Potato"||name=="Potato Focus"||name=="DevFest Portal Courier"||name=="DevFest Staggered Gecko")showDynamicControls();else if(name=="Connected Skeleton"||name=="Wizard Duel")showSidebarSection(connectionsSection);else{fxSection->heading->setChecked(true);inspector->ensureWidgetVisible(fxSection);}});}
         fileMenu->addSeparator();fileMenu->addAction("Exit",this,&QWidget::close);
         auto *settingsMenu=menuBar()->addMenu("Settings");
         auto *appearanceMenu=settingsMenu->addMenu("Appearance");
@@ -575,6 +586,8 @@ private:
     QCheckBox *patternReverse;
     QCheckBox *patternPause,*subjectOnly;
     QLabel *flightHint;
+    QLineEdit *devfestTitle;
+    QPointer<QDialog> routeChooser;
     QCheckBox *visible,*locked,*mute;
     ElidedLabel *mediaLabel;
     QSlider *seek,*brightness,*opacity;
@@ -601,6 +614,24 @@ private:
             animationList->setCurrentItem(item);animationList->scrollToItem(item,QAbstractItemView::PositionAtCenter);librarySelectionPending=false;break;
         }
     }
+    void chooseAnimation(int key){
+        if(key<1000){scene.setPattern(scene.selected,key);showSidebarSection(fxSection);return;}
+        const auto *entry=devfestEntry(key-1000,true);if(!entry)return;
+        if(scene.surfaces.isEmpty()){statusBar()->showMessage("Add a surface before choosing a DevFest route.",7000);return;}
+        if(routeChooser)routeChooser->close();
+        auto *dialog=new QDialog(this);routeChooser=dialog;dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowModality(Qt::WindowModal);dialog->setObjectName("devfestRouteChooser");dialog->setWindowTitle(QString::fromUtf8(entry->name)+" — choose panels");dialog->resize(400,380);
+        auto *layout=new QVBoxLayout(dialog);auto *help=new QLabel(QString::fromUtf8(entry->description)+"\n\nChecked panels receive moving artwork above their existing content. Change their order in Dynamic FX after applying.");help->setWordWrap(true);layout->addWidget(help);
+        auto *choices=new QListWidget;choices->setObjectName("devfestRouteChoices");layout->addWidget(choices);
+        QStringList order=isDevfestRoute(scene.dynamic.effect)?scene.dynamic.members:QStringList();if(order.isEmpty()&&scene.current())order<<scene.current()->routeUid;
+        for(const auto &surface:scene.surfaces)if(!order.contains(surface.routeUid))order<<surface.routeUid;
+        for(const auto &uid:order)for(const auto &surface:scene.surfaces)if(surface.routeUid==uid){auto *item=new QListWidgetItem(surface.name+(surface.visible?QString():QString(" · hidden")),choices);item->setData(Qt::UserRole,uid);item->setFlags(item->flags()|Qt::ItemIsUserCheckable);const bool checked=isDevfestRoute(scene.dynamic.effect)?scene.dynamic.members.contains(uid):scene.current()&&scene.current()->routeUid==uid;item->setCheckState(checked?Qt::Checked:Qt::Unchecked);}
+        auto *all=new QPushButton("Select visible panels");layout->addWidget(all);connect(all,&QPushButton::clicked,dialog,[this,choices]{for(int i=0;i<choices->count();++i)for(const auto &s:scene.surfaces)if(s.routeUid==choices->item(i)->data(Qt::UserRole).toString())choices->item(i)->setCheckState(s.visible?Qt::Checked:Qt::Unchecked);});
+        auto *buttons=new QDialogButtonBox(QDialogButtonBox::Apply|QDialogButtonBox::Cancel);layout->addWidget(buttons);auto *apply=buttons->button(QDialogButtonBox::Apply);apply->setObjectName("applyDevfestRoute");
+        auto updateApply=[choices,apply]{bool any=false;for(int i=0;i<choices->count();++i)any|=choices->item(i)->checkState()==Qt::Checked;apply->setEnabled(any);};connect(choices,&QListWidget::itemChanged,dialog,[updateApply](QListWidgetItem*){updateApply();});updateApply();
+        connect(buttons->button(QDialogButtonBox::Cancel),&QPushButton::clicked,dialog,&QDialog::reject);
+        connect(apply,&QPushButton::clicked,dialog,[this,dialog,choices,id=entry->id]{auto settings=scene.dynamic;settings.effect=id;settings.members.clear();settings.playing=true;for(int i=0;i<choices->count();++i)if(choices->item(i)->checkState()==Qt::Checked)settings.members<<choices->item(i)->data(Qt::UserRole).toString();scene.setDynamic(settings);scene.setDynamicTime(0);dialog->accept();showDynamicControls();});
+        dialog->show();dialog->raise();
+    }
     void filterAnimations(){
         const auto selected=librarySelectionPending?libraryAssignedPattern:animationList->currentItem()?animationList->currentItem()->data(Qt::UserRole).toInt():scene.current()?scene.current()->pattern:0;
         QSignalBlocker block(animationList);animationList->clear();
@@ -608,10 +639,13 @@ private:
         for(int id=0;id<potatoPatterns().size();++id)if(PotatoAppearance::matches(id,potatoPatterns().at(id),category,animationSearch->text())){
             auto *item=new QListWidgetItem(studioThumbnail(id),potatoPatterns().at(id).section(" · ",0,0),animationList);item->setData(Qt::UserRole,id);item->setData(StudioRoles::Metadata,id>=14?QString("Native animation · %1 s loop").arg(potatoPatternPeriod(id),0,'f',0):id?QString("Native pattern"):QString("Media or alignment grid"));item->setToolTip(potatoPatterns().at(id)+"\nSelect, then Apply to surface. Browsing keeps the current content.");if(id==selected)animationList->setCurrentItem(item);
         }
+        if(category=="all"||category=="devfest2026")for(const auto &entry:devfestEntries)if(entry.routed&&QString::fromUtf8(entry.name).contains(animationSearch->text().trimmed(),Qt::CaseInsensitive)){
+            const int key=devfestCatalogKey(entry);auto *item=new QListWidgetItem(studioThumbnail(key),QString::fromUtf8(entry.name),animationList);item->setData(Qt::UserRole,key);item->setData(StudioRoles::Metadata,"DevFest · shared panel route");item->setToolTip(QString::fromUtf8(entry.description)+"\nChoose participating panels before applying.");if(key==selected)animationList->setCurrentItem(item);
+        }
         if(!animationList->currentItem()&&animationList->count())animationList->setCurrentRow(0);
         browserStatus->setText(animationList->count()?QString("%1 installed").arg(animationList->count()):QString("No results"));
         browserStatus->setToolTip(animationList->count()?QString("%1 installed animations match this search. Select one, then Apply to surface.").arg(animationList->count()):category=="christmas"?QString("No matching Christmas scenes. Try another search. A Christmas Material accent is available in Settings → Appearance."):QString("No matching animations. Try another search or category."));
-        syncLibrarySelection();applyAnimation->setEnabled(scene.current()&&animationList->currentItem());
+        syncLibrarySelection();applyAnimation->setEnabled(scene.current()&&animationList->currentItem());applyAnimation->setText(animationList->currentItem()&&animationList->currentItem()->data(Qt::UserRole).toInt()>=1000?"Choose route panels…":"Apply to surface");
     }
     void showAnimationBrowser(bool seasonal=false){
         if(seasonal){animationSearch->clear();animationCategory->setCurrentIndex(animationCategory->findData("halloween"));}
@@ -662,15 +696,15 @@ private:
         if(!canDiscard())return false;output->hide();updateOutputStatus();return true;
     }
     void rollback(){
-        if(scene.json()["version"].toInt()>1){QMessageBox::information(this,"Keep the newer project safe","This project uses the newer format. Close it with File → New before changing app versions. The old app can open its separate .v1-recovery.pmap copy; it cannot open this newer project.");return;}
         if(PotatoDistribution::isStorePackage()){QMessageBox::information(this,"Store updates","This edition is maintained by Microsoft Store. Use the direct-download edition for retained portable runtimes.");return;}
         const auto root=potatoInstallRoot();if(!QFileInfo::exists(QDir(root).filePath("previous.txt"))){QMessageBox::information(this,"Previous version","There is no previous app version in this folder yet.");return;}
         if(QMessageBox::question(this,"Use previous app version?","Reopen the previous app version? This does not undo edits to saved projects.",QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes||!prepareRestart())return;
         QStringList args{"--rollback","--wait-pid",QString::number(QCoreApplication::applicationPid())};
         if(!scene.projectPath.isEmpty()){
-            QFile saved(scene.projectPath);const bool compatible=saved.open(QIODevice::ReadOnly)&&QJsonDocument::fromJson(saved.readAll()).object()["version"].toInt()==1;
-            if(compatible)args<<"--project"<<scene.projectPath;
-            else QMessageBox::information(this,"Newer project retained","The previous app will open without this project because its saved format is newer. The project and its recovery copies remain unchanged.");
+            QFile previous(QDir(root).filePath("previous.txt"));const QString target=previous.open(QIODevice::ReadOnly)?QString::fromUtf8(previous.readAll()).trimmed():QString();
+            const auto recovery=potatoRecoveryProject(scene.projectPath,target);
+            if(!recovery.isEmpty()){args<<"--project"<<recovery;if(recovery!=scene.projectPath)QMessageBox::information(this,"Compatible project recovery",QString("Version %1 will open this earlier compatible copy:\n%2\n\nYour newer project and its media stay unchanged.").arg(target,QDir::toNativeSeparators(recovery)));}
+            else QMessageBox::information(this,"Newer project retained",QString("Version %1 cannot open this project's newer features and no compatible recovery copy was found. It will open an empty workspace. Your saved project, media and recovery files stay unchanged.").arg(target));
         }
         if(!QProcess::startDetached(QDir(root).filePath("PotatoMapper.exe"),args,root)){QMessageBox::warning(this,"Previous version","Could not start the launcher. Open the app through PotatoMapper.exe in the installation folder.");return;}
         setProperty("potatoUpdateExit",true);QCoreApplication::quit();
@@ -730,6 +764,7 @@ private:
         subjectOnly->setVisible(s && hasChristmasScenery(s->pattern));
         subjectOnly->setChecked(s && s->subjectOnly);
         flightHint->setVisible(s && s->pattern==sleighFlightPattern);
+        devfestTitle->setVisible(s&&s->pattern==28);if(s&&!devfestTitle->hasFocus()){const QSignalBlocker blockTitle(devfestTitle);devfestTitle->setText(s->devfestTitle);}
         if(auto *patternForm=patternDensity->parentWidget()->findChild<QFormLayout*>()){
             if(auto *label=qobject_cast<QLabel*>(patternForm->labelForField(patternDensity)))label->setText(s&&s->pattern==17?"Ghost count":potatoPatternDensityLabel(s?s->pattern:0));
             if(auto *label=qobject_cast<QLabel*>(patternForm->labelForField(patternFlow)))label->setText(s&&s->pattern==17?"Flutter":potatoPatternFlowLabel(s?s->pattern:0));
@@ -806,6 +841,7 @@ int main(int argc,char **argv){
     if(args.contains("--seasonal-check")){window.smoke=true;runSeasonalChecks(window,app,args);}
     if(args.contains("--test-christmas")){window.smoke=true;runChristmasChecks(window,app,args);}
     if(args.contains("--test-cutouts")){window.smoke=true;runCutoutChecks(window,app,args);}
+    if(args.contains("--test-devfest")){window.smoke=true;runDevfestChecks(window,app,args);}
     if(args.contains("--test-restart")){
         window.smoke=true;QTimer::singleShot(300,&window,[&window,&app]{
             auto answer=[](QMessageBox::StandardButton choice){QTimer::singleShot(0,[choice]{for(auto *w:QApplication::topLevelWidgets())if(auto *box=qobject_cast<QMessageBox*>(w))if(auto *b=box->button(choice))b->click();});};

@@ -2,6 +2,7 @@
 #include "entrance.h"
 #include "actors.h"
 #include "wizard-duel.h"
+#include "devfest-panels.h"
 #include <QPainter>
 #include <QOpenGLPaintDevice>
 #include <QFile>
@@ -51,7 +52,9 @@ void main(){vec3 p=mapping*vec3(position,1.0);gl_Position=vec4(2.0*p.x-p.z,p.z-2
     if(!christmasFile.open(QIODevice::ReadOnly)){graphicsError="The Christmas scene shader could not be loaded.";emit graphicsInitialized(graphicsError);return;}
     QFile sleighFile(":/assets/sleigh-flight.glsl");
     if(!sleighFile.open(QIODevice::ReadOnly)){graphicsError="The sleigh animation shader could not be loaded.";emit graphicsInitialized(graphicsError);return;}
-    const auto fragment=shaderFile.readAll()+'\n'+christmasFile.readAll()+'\n'+sleighFile.readAll();
+    QFile devfestFile(":/assets/devfest.glsl");
+    if(!devfestFile.open(QIODevice::ReadOnly)){graphicsError="The DevFest scene shader could not be loaded.";emit graphicsInitialized(graphicsError);return;}
+    const auto fragment=shaderFile.readAll()+'\n'+christmasFile.readAll()+'\n'+sleighFile.readAll()+'\n'+devfestFile.readAll();
     if(!program.addShaderFromSourceCode(QOpenGLShader::Vertex,vertex)||!program.addShaderFromSourceCode(QOpenGLShader::Fragment,fragment.constData())||!program.link()){
         graphicsError=program.log();emit graphicsInitialized(graphicsError);return;
     }
@@ -181,7 +184,7 @@ void Canvas::paintGL(){
         if(s.blend==1)glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_COLOR,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
         else glBlendFuncSeparate(GL_SRC_ALPHA,s.blend==2?GL_ONE:GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
         program.setUniformValue("blendMode",s.blend);
-        if(scene->dynamicSurface(s.id)){drawDynamic(s,surfaceIndex);continue;}
+        if(!isDevfestRoute(scene->dynamic.effect)&&scene->dynamicSurface(s.id)){drawDynamic(s,surfaceIndex);continue;}
         auto *media=scene->source(s.media);const auto &img=media->image;const auto frameSize=media->frameSize();if(frameSize.isEmpty())continue;
         const bool yuv=media->mappedVideo.isValid();program.setUniformValue("yuvVideo",yuv);
         auto &tex=textures[s.media];if(!tex.id){glGenTextures(1,&tex.id);}
@@ -244,6 +247,7 @@ void Canvas::paintGL(){
         QVector2D uvScale(1,1),uvOffset(0,0);
         const double phasePeriod=potatoPatternPeriod(s.pattern);
         program.setUniformValue("pattern",s.pattern);program.setUniformValue("phase",float(std::fmod(s.patternPhase,phasePeriod)));program.setUniformValue("dotRadius",s.patternSize/100.0f);
+        if(isDevfestPattern(s.pattern))potatoDevfestUniforms(program,s.pattern,s.patternPhase,s.devfestTitle);
         program.setUniformValue("density",float(s.fx.density));program.setUniformValue("flow",s.fx.flow/100.0f);program.setUniformValue("angle",patternAngle);program.setUniformValue("palette",s.fx.palette);program.setUniformValue("edgeFade",s.fx.edge/100.0f);
         program.setUniformValue("brightness",s.brightness/100.0f*float(scene->entranceActive?PotatoEntrance::reveal(scene->entranceElapsed):1.0));program.setUniformValue("opacity",s.opacity/100.0f);
         {
@@ -263,6 +267,7 @@ void Canvas::paintGL(){
         auto add=[&](int index){auto p=s.mesh[index];vertices<<float(p.x())<<float(p.y())<<float(index%(s.cells+1))/s.cells<<float(index/(s.cells+1))/s.cells;};
         for(int y=0;y<s.cells;y++)for(int x=0;x<s.cells;x++){int a=y*(s.cells+1)+x,b=a+1,c=a+s.cells+1,d=c+1;add(a);add(b);add(d);add(a);add(d);add(c);}
         buffer.allocate(vertices.constData(),int(vertices.size()*sizeof(float)));glDrawArrays(GL_TRIANGLES,0,int(vertices.size()/4));
+        if(isDevfestRoute(scene->dynamic.effect)&&scene->dynamicSurface(s.routeUid))drawDynamic(s,surfaceIndex);
     }
     if(scene->entranceActive&&(editor||!scene->blackout))drawEntrance();
     buffer.release();vao.release();program.release();glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_SCISSOR_TEST);
@@ -276,6 +281,12 @@ void Canvas::paintGL(){
         QFont font("Segoe UI");font.setBold(true);font.setPixelSize(qMax(12,int(r.height()*.065)));font.setLetterSpacing(QFont::AbsoluteSpacing,r.height()*.004);p.setFont(font);p.setPen(QColor("#bcfaff"));p.drawText(r,Qt::AlignCenter,"POTATO MAPPER");p.restore();
     }
     if(!editor)return;
+    if(isDevfestRoute(scene->dynamic.effect)&&scene->dynamicSurfaces.size()>1){
+        p.save();p.setClipRect(r);p.setRenderHint(QPainter::Antialiasing);p.setPen(QPen(QColor(115,223,245,180),1.5,Qt::DashLine));
+        QVector<QPointF> route;for(const auto &surface:scene->dynamicSurfaces){const auto &s=scene->surfaces[surface.instanceIndex];route<<screenPoint(s.transform().map(s.sample(.5,.5)));}
+        if(scene->dynamic.routeReverse)std::reverse(route.begin(),route.end());
+        for(int i=0;i<route.size();++i){const auto a=route[i],b=route[(i+1)%route.size()];p.drawLine(a,b);const auto d=b-a;const double length=std::hypot(d.x(),d.y());if(length>10){const auto v=d/length,n=QPointF(-v.y(),v.x()),tip=a+d*.63;p.setBrush(QColor(115,223,245));p.drawPolygon(QPolygonF{tip,tip-v*9+n*4,tip-v*9-n*4});p.setBrush(Qt::NoBrush);}p.drawText(a+QPointF(8,-8),QString::number(i+1));}p.restore();
+    }
     // Guides belong to the editor, never the projected image. Cache the empty
     // stage mask across animation frames; mapped media remains untouched.
     const auto &world=scene->worldGeometry();
@@ -348,6 +359,7 @@ void Canvas::dragEnterEvent(QDragEnterEvent *e){if(editor&&(e->mimeData()->hasUr
 void Canvas::dropEvent(QDropEvent *e){
     if(editor&&e->mimeData()->hasFormat("application/x-potato-pattern")){
         bool valid=false;const int pattern=e->mimeData()->data("application/x-potato-pattern").toInt(&valid);
+        if(valid&&pattern>=1000&&isDevfestRoute(pattern-1000)){const int target=hitSurface(e->position());if(target>=0)scene->select(target);emit animationRequested(pattern);e->acceptProposedAction();return;}
         if(!valid||pattern<0||pattern>=potatoPatterns().size()){e->ignore();return;}
         int target=hitSurface(e->position());if(target<0){scene->add();target=scene->selected;}
         scene->select(target);scene->setPattern(target,pattern);e->acceptProposedAction();return;

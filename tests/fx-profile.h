@@ -25,7 +25,7 @@ template<class Window> void profileFx(Window &window,QApplication &app,const QSt
     const int cells=args.indexOf("--profile-cells"),density=args.indexOf("--profile-density");
     if(cells>=0&&cells+1<args.size())state->cells=args[cells+1].toInt();
     if(density>=0&&density+1<args.size()){state->density=args[density+1].toInt();state->densityOverride=true;}
-    if(state->pattern<0||state->last<state->pattern||state->last>=potatoPatterns().size()||state->dynamic<0||state->dynamic>2||state->cells<1||state->cells>16||state->density<8||state->density>80){
+    if(state->pattern<0||state->last<state->pattern||state->last>=potatoPatterns().size()||state->dynamic<0||state->dynamic>7||state->cells<1||state->cells>16||state->density<8||state->density>80){
         QTimer::singleShot(0,&app,[&app]{qInfo()<<"FX PROFILE FAIL invalid pattern range";app.exit(2);});return;
     }
     auto step=std::make_shared<std::function<void()>>();std::weak_ptr<std::function<void()>> weak=step;
@@ -35,7 +35,7 @@ template<class Window> void profileFx(Window &window,QApplication &app,const QSt
         for(int i=0;i<state->layers;++i){if(i)scene.add();scene.setPattern(i,state->pattern);scene.surfaces[i].corners={QPointF(0,0),QPointF(1,0),QPointF(1,1),QPointF(0,1)};scene.surfaces[i].subdivide(state->cells);
             if(state->warp)for(auto &point:scene.surfaces[i].mesh)point.setY(point.y()+.015*std::sin(point.x()*3.141592653589793)*std::sin(point.y()*3.141592653589793));
             scene.setBlend(i,2);}
-        if(state->dynamic){PotatoDynamic::Settings settings;settings.effect=state->dynamic;settings.density=state->density;for(const auto &s:scene.surfaces)settings.members<<s.id;scene.setDynamic(settings);scene.setDynamicTime(30);}
+        if(state->dynamic){PotatoDynamic::Settings settings;settings.effect=state->dynamic;settings.density=state->density;for(const auto &s:scene.surfaces)settings.members<<(isDevfestRoute(settings.effect)?s.routeUid:s.id);scene.setDynamic(settings);scene.setDynamicTime(30);}
         if(state->densityOverride&&!state->dynamic&&!state->entrance){for(int i=0;i<scene.surfaces.size();++i){auto look=scene.surfaces[i].fx;look.density=state->density;scene.setFxLook(i,look);}}
         if(args.contains("--check-profile-density")&&state->densityOverride&&!state->dynamic&&!state->entrance){
             for(const auto &s:scene.surfaces)if(s.fx.density!=state->density){qInfo()<<"FX PROFILE FAIL requested density"<<state->density<<"actual"<<s.fx.density;app.exit(2);return;}
