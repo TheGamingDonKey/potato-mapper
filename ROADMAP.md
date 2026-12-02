@@ -6,7 +6,7 @@
 - [x] Review native full-loop films for Falling Blocks and Toronto, pass the 205-check native integration suite, and fix the routed gecko's panel-size-dependent landing transient. The unchanged route suite passes after the correction.
 - [x] Refresh all ten embedded thumbnails from native output, with projector-resolution capture for the small routed characters.
 - [x] Install the checked portable build, preserve all 26 protected project/index/media files through update and reopen, and retain 0.9.15 for rollback. The downloaded EXE opens with a Windows-only PATH and all 113 packaged files match the ZIP.
-- [ ] Publish 0.9.16 and refresh the existing download site with both native films.
+- [x] Publish [0.9.16](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.16), pass the [independent Windows launch](https://github.com/TheGamingDonKey/potato-mapper/actions/runs/46788327543), and refresh the [download site](https://potato-mapper.batibandit.chatgpt.site/) with both native films. About 2.32 GB retained under the 2.5 GB cap.
 - [ ] Rehearse the real projector and event panels; local renders do not establish venue black level, focus or alignment.
 
 ## DevFest 2026 · 0.9.15

@@ -1,12 +1,14 @@
 # Development handoff
 
-## Current handoff — DevFest Expressive, 0.9.16 installed
+## Current handoff — DevFest Expressive, 0.9.16 shipped
 
 Source remains `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/devfest-expressive`. The native C++/Qt/OpenGL artwork for all ten DevFest scenes is updated, with an embedded OFL Google Sans atlas for event labels. IDs, project format 5, gameplay replay, route/clipping machinery and the 0.8.8 editor arrangement are preserved. Reuse `out/build-desktop`; package with `package.ps1 -BuildDirectory out/build-desktop`.
 
 The native integration suite passed 205 checks. The routed suite caught a new gecko landing transient that stretched with hold duration; it now finishes in fixed elapsed seconds, and the unchanged route suite passes. Native 48-second Falling Blocks and 40-second Toronto films played successfully in the browser. All ten picker thumbnails were regenerated; routed artwork is captured at projector resolution before cropping. Evidence is in `out/devfest-expressive`; [implementation](docs/0.9.16-devfest-expressive.md).
 
-The user's unsaved mapping was saved as `app/Projects/DevFest Portal Courier/DevFest workspace before 0.9.16.pmap`, retaining the original. All 26 protected files remain byte-identical after the normal launcher update and reopening that mapping. Version 0.9.16 is installed, with 0.9.15 selected as rollback. The Windows EXE opened with a Windows-only PATH and all 113 packaged files matched its ZIP. The checked extraction was moved into the installer's staging area, avoiding another full payload copy. Source publication, public release and site deployment remain pending; next concrete step is publishing the reviewed build and waiting for the independent Windows download check. Storage is about 2.28 GB before publication, under 2,500,000,000 bytes. The prior blocked test-copy cleanup remains untouched. No physical-projector rehearsal is claimed.
+The user's unsaved mapping was saved as `app/Projects/DevFest Portal Courier/DevFest workspace before 0.9.16.pmap`, retaining the original. All 26 protected files remain byte-identical after the normal launcher update and reopening that mapping. Version 0.9.16 is installed, with 0.9.15 selected as rollback. The Windows EXE opened with a Windows-only PATH and all 113 packaged files matched its ZIP. The checked extraction was moved into the installer's staging area, avoiding another full payload copy.
+
+[PR 23](https://github.com/TheGamingDonKey/potato-mapper/pull/23) merged the reviewed implementation (`fb7097a`, merge `96dbaa6`). [Release 0.9.16](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.16) is stable after the [independent Windows download run](https://github.com/TheGamingDonKey/potato-mapper/actions/runs/46788327543) passed. The public download site is deployed as version 5, source `6ab51d1485c3a4effed88e9c019f21ffc4fd52f7`, with native Blocks/Toronto films and the Christmas content retained. Storage is about 2.32 GB, under 2,500,000,000 bytes. The prior blocked test-copy cleanup remains untouched. Next: user assessment of the installed animation style and physical event rehearsal for alignment, viewing distance and black level. No physical-projector rehearsal or Store certification is claimed.
 
 ## Previous handoff — DevFest 2026, 0.9.15
 
