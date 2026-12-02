@@ -1,6 +1,14 @@
 # Development handoff
 
-## Current handoff — DevFest 2026, 0.9.15
+## Current handoff — DevFest Expressive, 0.9.16 installed
+
+Source remains `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/devfest-expressive`. The native C++/Qt/OpenGL artwork for all ten DevFest scenes is updated, with an embedded OFL Google Sans atlas for event labels. IDs, project format 5, gameplay replay, route/clipping machinery and the 0.8.8 editor arrangement are preserved. Reuse `out/build-desktop`; package with `package.ps1 -BuildDirectory out/build-desktop`.
+
+The native integration suite passed 205 checks. The routed suite caught a new gecko landing transient that stretched with hold duration; it now finishes in fixed elapsed seconds, and the unchanged route suite passes. Native 48-second Falling Blocks and 40-second Toronto films played successfully in the browser. All ten picker thumbnails were regenerated; routed artwork is captured at projector resolution before cropping. Evidence is in `out/devfest-expressive`; [implementation](docs/0.9.16-devfest-expressive.md).
+
+The user's unsaved mapping was saved as `app/Projects/DevFest Portal Courier/DevFest workspace before 0.9.16.pmap`, retaining the original. All 26 protected files remain byte-identical after the normal launcher update and reopening that mapping. Version 0.9.16 is installed, with 0.9.15 selected as rollback. The Windows EXE opened with a Windows-only PATH and all 113 packaged files matched its ZIP. The checked extraction was moved into the installer's staging area, avoiding another full payload copy. Source publication, public release and site deployment remain pending; next concrete step is publishing the reviewed build and waiting for the independent Windows download check. Storage is about 2.28 GB before publication, under 2,500,000,000 bytes. The prior blocked test-copy cleanup remains untouched. No physical-projector rehearsal is claimed.
+
+## Previous handoff — DevFest 2026, 0.9.15
 
 Source: `C:\Users\mrbos\Downloads\Potato Mapper`; branch `codex/devfest-2026`, merged through [PR 22](https://github.com/TheGamingDonKey/potato-mapper/pull/22). Reuse the existing Qt 6.10.3 kit and `out/build-desktop`; build with CMake and package with `package.ps1 -BuildDirectory out/build-desktop`. The normal launcher is `app/PotatoMapper.exe`. Version 0.9.15 is installed with 0.9.14 retained and published as the [latest stable release](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.15).
 

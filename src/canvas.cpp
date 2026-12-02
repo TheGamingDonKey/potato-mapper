@@ -3,6 +3,7 @@
 #include "actors.h"
 #include "wizard-duel.h"
 #include "devfest-panels.h"
+#include "devfest-type.h"
 #include <QPainter>
 #include <QOpenGLPaintDevice>
 #include <QFile>
@@ -28,10 +29,34 @@ void Canvas::cleanup(){
     disconnect(context(),&QOpenGLContext::aboutToBeDestroyed,this,&Canvas::cleanup);
     makeCurrent();
     for(auto &t:textures){if(t.id)glDeleteTextures(1,&t.id);if(t.chroma)glDeleteTextures(1,&t.chroma);}
+    for(auto &t:devfestTypes)if(t.id)glDeleteTextures(1,&t.id);
+    devfestTypes.clear();typeUse=0;
     if(profileQueries[0])glDeleteQueries(4,profileQueries);
     std::fill(std::begin(profileQueries),std::end(profileQueries),0u);std::fill(std::begin(profilePending),std::end(profilePending),false);activeProfileQuery=-1;
     textures.clear();buffer.destroy();vao.destroy();program.removeAllShaders();dynamicBuffer.destroy();dynamicVao.destroy();dynamicProgram.removeAllShaders();dynamicUploadedRevision=0;
     entranceBuffer.destroy();entranceVao.destroy();entranceProgram.removeAllShaders();entranceUploadedRevision=0;doneCurrent();graphicsReady=false;
+}
+void Canvas::bindDevfestType(const QString &title){
+    auto found=devfestTypes.find(title);
+    if(found==devfestTypes.end()){
+        // Bound GPU memory and keep multiple titles hot; never rasterize the
+        // same title per frame. Textures belong to this OpenGL context.
+        if(devfestTypes.size()>=16){
+            auto oldest=devfestTypes.begin();
+            for(auto it=devfestTypes.begin();it!=devfestTypes.end();++it)if(it->used<oldest->used)oldest=it;
+            glDeleteTextures(1,&oldest->id);devfestTypes.erase(oldest);
+        }
+        const auto atlas=PotatoDevfestType::make(title);TypeTexture entry;entry.ratios=atlas.ratios;
+        glGenTextures(1,&entry.id);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,entry.id);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_R8,atlas.mask.width(),atlas.mask.height(),0,GL_RED,GL_UNSIGNED_BYTE,atlas.mask.constBits());
+        glGenerateMipmap(GL_TEXTURE_2D);found=devfestTypes.insert(title,entry);
+    }
+    found->used=++typeUse;glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,found->id);
+    program.setUniformValueArray("dfTypeRatios",found->ratios.data(),12,1);glActiveTexture(GL_TEXTURE0);
 }
 void Canvas::initializeGL(){
     if(!initializeOpenGLFunctions()){graphicsError="OpenGL 3.3 could not be initialized.";emit graphicsInitialized(graphicsError);return;}
@@ -178,6 +203,7 @@ void Canvas::paintGL(){
     program.setAttributeBuffer(0,GL_FLOAT,0,2,4*sizeof(float));program.setAttributeBuffer(1,GL_FLOAT,2*sizeof(float),2,4*sizeof(float));
     program.setUniformValue("picture",0);
     program.setUniformValue("chromaPicture",1);
+    program.setUniformValue("dfTypeAtlas",2);
     if(showContent&&(editor||!scene->blackout))for(int surfaceIndex=0;surfaceIndex<scene->surfaces.size();++surfaceIndex){
         const auto &s=scene->surfaces[surfaceIndex];
         if(!s.visible)continue;
@@ -247,7 +273,7 @@ void Canvas::paintGL(){
         QVector2D uvScale(1,1),uvOffset(0,0);
         const double phasePeriod=potatoPatternPeriod(s.pattern);
         program.setUniformValue("pattern",s.pattern);program.setUniformValue("phase",float(std::fmod(s.patternPhase,phasePeriod)));program.setUniformValue("dotRadius",s.patternSize/100.0f);
-        if(isDevfestPattern(s.pattern))potatoDevfestUniforms(program,s.pattern,s.patternPhase,s.devfestTitle);
+        if(isDevfestPattern(s.pattern)){potatoDevfestUniforms(program,s.pattern,s.patternPhase,s.devfestTitle);bindDevfestType(s.pattern==28?s.devfestTitle:QString());}
         program.setUniformValue("density",float(s.fx.density));program.setUniformValue("flow",s.fx.flow/100.0f);program.setUniformValue("angle",patternAngle);program.setUniformValue("palette",s.fx.palette);program.setUniformValue("edgeFade",s.fx.edge/100.0f);
         program.setUniformValue("brightness",s.brightness/100.0f*float(scene->entranceActive?PotatoEntrance::reveal(scene->entranceElapsed):1.0));program.setUniformValue("opacity",s.opacity/100.0f);
         {
@@ -270,7 +296,7 @@ void Canvas::paintGL(){
         if(isDevfestRoute(scene->dynamic.effect)&&scene->dynamicSurface(s.routeUid))drawDynamic(s,surfaceIndex);
     }
     if(scene->entranceActive&&(editor||!scene->blackout))drawEntrance();
-    buffer.release();vao.release();program.release();glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_SCISSOR_TEST);
+    buffer.release();vao.release();program.release();glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_SCISSOR_TEST);
     glViewport(0,0,qRound(width()*dpi),qRound(height()*dpi));
     if(activeProfileQuery>=0){glEndQuery(GL_TIME_ELAPSED);profilePending[activeProfileQuery]=true;activeProfileQuery=-1;}
     p.endNativePainting();
