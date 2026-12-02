@@ -2,6 +2,13 @@ Potato Mapper - third-party runtime notices
 
 Potato Mapper's own source is MIT licensed; see LICENSE.
 
+Google Sans
+Copyright 2025 The Google Sans Project Authors.
+The unmodified Google Sans variable font is embedded for DevFest projection artwork
+under the SIL Open Font License 1.1. See licenses/GoogleSans-OFL.txt.
+Source: https://github.com/google/fonts/tree/main/ofl/googlesans
+The application controls and existing themes keep their previous fonts.
+
 Qt 6.10.3 (Qt Base, Qt Multimedia, Qt SVG)
 Copyright (C) The Qt Company Ltd. and other contributors.
 The Qt runtime libraries are used under LGPL-3.0-only. See licenses/LGPL-3.0-only.txt

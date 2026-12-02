@@ -6,7 +6,7 @@ A small Windows projection mapper for one projector. Put images, videos, or buil
 
 ## Download and run
 
-**[Download Potato Mapper 0.9.15 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.15/PotatoMapper-0.9.15-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
+**[Download Potato Mapper 0.9.16 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
 
 1. Double-click the Windows download in **Downloads**. It creates a complete app folder beside the file and opens Potato Mapper. For the ZIP, choose **Extract All**, then open **PotatoMapper.exe** in the extracted folder.
 2. Choose **File → Examples** for a ready-made DevFest or Christmas scene. Edit animations in **Potato FX**; the button's arrow opens collections.
@@ -21,6 +21,8 @@ Supports 64-bit Intel/AMD Windows 10 (22H2) or Windows 11, with an OpenGL 3.3 Co
 Open the arrow beside **Potato FX → DevFest 2026** for ten original animations. **Portal Courier**, **Pixel Relay**, **Foldwing Heron**, **Pinball Portals** and **Stencil Gecko** travel across selected mapped panels. Choose the participating panels, then use **Dynamic FX** to change route order, reverse, speed, actor size, brightness or time spent crossing gaps. Their background is transparent; a physical gap stays black. Existing panel content can keep playing underneath.
 
 **Falling Blocks**, **Toronto Blue Hour**, **Split-Flap Compiler**, **Overprint Waves** and **Packet Bloom** animate individual surfaces. Falling Blocks plays a deterministic falling-block performance with legal placements, line clears and a repeating finale; it is an animation, not an interactive game. Its two-line title is editable. All scenes work offline. The familiar layout, earlier animations and themes remain available.
+
+The 0.9.16 artwork uses Google-style geometric shapes, smooth Google Sans labels and expressive motion. Falling Blocks has a rounded floating game frame; Toronto assembles an active skyline and transforms it into the event title. The travelling characters add anticipation, blinks, spring settles and secondary motion. [What changed](docs/0.9.16-devfest-expressive.md).
 
 Try **File → Examples → DevFest Portal Courier**, **DevFest Staggered Gecko** or **DevFest Falling Blocks**. Save your own copy before editing a bundled example. The app supports one projector lighting several objects. Calibrate the physical panels and black level before the event.
 

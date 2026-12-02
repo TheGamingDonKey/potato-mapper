@@ -490,7 +490,14 @@ struct Art {
     Frame &out;const QVector<Surface> &surfaces;const QVector<ArtPanel> &panels;const Settings &settings;
     QVector<int> targets;
     QColor color(int role,double alpha=1) const {
-        QColor c=role==3?(settings.palette==1?QColor(248,248,248):QColor(238,250,255)):role==4?QColor(0,0,0):role==5?(settings.palette==1?QColor(70,70,70):QColor(34,63,82)):role==6&&settings.palette==0?QColor(119,255,166):ink(settings.palette,role,1);
+        // Original uses the four Google colours with quiet paper/ink tones.
+        // Alternate palettes remain controls on the same artwork.
+        static const QColor colors[]={QColor(66,133,244),QColor(234,67,53),QColor(251,188,5),QColor(248,250,253),QColor(32,33,36),QColor(210,227,252),QColor(52,168,83),QColor(225,239,227),QColor(255,243,205),QColor(252,225,221)};
+        QColor c=colors[std::clamp(role,0,9)];
+        if(settings.palette!=0&&role!=3&&role!=4){
+            c=ink(settings.palette,role==6?0:role,1);
+            if(role==5||role>=7){c.setRedF(.82+.18*c.redF());c.setGreenF(.82+.18*c.greenF());c.setBlueF(.82+.18*c.blueF());}
+        }
         const double light=std::clamp(settings.brightness,0,100)/100.0;
         c.setRedF(c.redF()*light);c.setGreenF(c.greenF()*light);c.setBlueF(c.blueF()*light);c.setAlphaF(unit(alpha));return c;
     }
@@ -545,7 +552,36 @@ struct Glyph {
     }
     void line(QPointF a,QPointF b,double width,int role,double opacity=1) {art.line(point(a),point(b),width*size,role,alpha*opacity);}
     void stroke(QPolygonF points,double width,int role,double opacity=1,bool closed=false) {for(auto &p:points)p=point(p);art.stroke(points,width*size,role,alpha*opacity,closed);}
+    void roundBox(double x,double y,double w,double h,double radius,int role,double opacity=1) {
+        if(w<=0||h<=0)return;
+        const double r=std::min({radius,w*.5,h*.5});
+        const QPointF corners[]={{x+w-r,y+r},{x+w-r,y+h-r},{x+r,y+h-r},{x+r,y+r}};
+        QPolygonF p;for(int corner=0;corner<4;++corner)for(int i=0;i<=4;++i){const double a=(corner-1)*pi/2+i*pi/8;p<<corners[corner]+QPointF(std::cos(a),std::sin(a))*r;}polygon(p,role,opacity);
+    }
+    void capsule(QPointF a,QPointF b,double width,int role,double opacity=1) {
+        if(width<=0)return;
+        const double heading=std::atan2(b.y()-a.y(),b.x()-a.x());QPolygonF p;
+        for(int i=0;i<=6;++i){const double t=heading-pi/2+i*pi/6;p<<b+QPointF(std::cos(t),std::sin(t))*(width*.5);}
+        for(int i=0;i<=6;++i){const double t=heading+pi/2+i*pi/6;p<<a+QPointF(std::cos(t),std::sin(t))*(width*.5);}polygon(p,role,opacity);
+    }
+    void softShape(QPointF center,double rx,double ry,double square,double rotation,int role,double opacity=1) {
+        const double exponent=2/(2+4*unit(square)),ca=std::cos(rotation),sa=std::sin(rotation);QPolygonF p;
+        for(int i=0;i<20;++i){const double t=2*pi*i/20,c=std::cos(t),s=std::sin(t),x=rx*std::copysign(std::pow(std::abs(c),exponent),c),y=ry*std::copysign(std::pow(std::abs(s),exponent),s);p<<center+QPointF(x*ca-y*sa,x*sa+y*ca);}polygon(p,role,opacity);
+    }
 };
+// Spatial poses overshoot and settle; fades continue to use bounded smooth().
+// These analytic springs depend only on the route clock, including on seek.
+double artSpring(double t) {
+    t=unit(t);const auto response=[](double v){return 1-std::exp(-7*v)*(std::cos(11*v)+7.0/11*std::sin(11*v));};return response(t)/response(1);
+}
+double artKick(double t) {t=unit(t);return std::sin(2*pi*t)*(1-t)*(1-t);}
+double artBlink(double time,double offset=0) {
+    const double t=fract(time/4.7+offset);return 1-.92*smooth((t-.91)/.025)*(1-smooth((t-.945)/.03));
+}
+void artBurst(Glyph &g,double amount,int role,double radius=.5) {
+    if(amount<=.002)return;
+    for(int i=0;i<4;++i){const double angle=pi/4+i*pi/2;const QPointF ray(std::cos(angle),std::sin(angle));g.capsule(ray*(radius+.10*(1-amount)),ray*(radius+.08+.18*(1-amount)),.025,role,amount);}
+}
 void targetVisit(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,bool both=true) {
     art.targets={route.stops[sample.stop].surface};
     if(both&&sample.next!=sample.stop)art.targets<<route.stops[sample.next].surface;
@@ -554,58 +590,70 @@ void portal(Art &art,QPointF point,QPointF heading,double size,double opening,in
     if(opening<.01)return;
     const double angle=std::atan2(heading.y(),heading.x());
     Glyph g{art,point,size,angle,1,1,opening};
-    QPolygonF arc;for(int i=0;i<=20;++i){const double a=2*pi*i/20;arc<<QPointF(.12*std::cos(a),.52*std::sin(a));}
-    g.stroke(arc,.035,role,1,true);
-    g.line({-.16,-.32},{-.16,-.16},.04,3);g.line({-.16,.16},{-.16,.32},.04,3);
-    g.line({.17,-.28},{.17,.28},.025,0,.65);
+    const double height=.14+.38*artSpring(opening),width=.14+.035*artSpring(opening);
+    // Segmented solid ribbons leave the centre and unmapped gap transparent.
+    for(int i=0;i<12;++i){
+        const double a=2*pi*i/12+.025,b=2*pi*(i+1)/12-.025;
+        const int color=i==2?2:i==5?6:i==8?1:i<6?role:5;
+        g.polygon({{(width+.026)*std::cos(a),(height+.026)*std::sin(a)},{(width+.026)*std::cos(b),(height+.026)*std::sin(b)},{(width-.026)*std::cos(b),(height-.026)*std::sin(b)},{(width-.026)*std::cos(a),(height-.026)*std::sin(a)}},color);
+    }
+    g.capsule({-.25,-.16},{-.25,-.05},.045,3,.85);g.capsule({-.25,.05},{-.25,.16},.045,3,.85);
+    g.ellipse({.25,-.32},.032,.032,2);g.ellipse({.25,.32},.032,.032,6);
 }
-void courierBody(Glyph &g,double stride,double crouch,double look,bool airborne) {
-    const double step=airborne?.17:std::sin(stride)*.09;
-    g.box(-.38,-.01,.17,.34,1);g.box(-.36,.03,.08,.22,3,.65);
-    g.line({-.18,.22},{-.19-step,.43-crouch*.1},.12,5);g.line({.17,.22},{.19+step,.43-crouch*.1},.12,5);
-    g.box(-.31-step,.39-crouch*.1,.23,.10,0);g.box(.1+step,.39-crouch*.1,.23,.10,0);
-    g.polygon({{-.26,-.03},{.24,-.03},{.3,.21},{.19,.3},{-.22,.3},{-.3,.17}},2);
-    g.box(-.18,.03,.34,.16,4);g.box(-.12,.08,.09,.035,0);g.box(.025,.08,.09,.035,0);
-    g.line({-.3,.04},{-.4,.19+step*.4},.09,0);g.ellipse({-.4,.19+step*.4},.065,.065,3);
-    g.line({.26,.04},{.41,.15-crouch*.06},.09,0);g.ellipse({.42,.15-crouch*.06},.065,.065,3);
-    g.polygon({{-.35,-.43},{.27,-.43},{.36,-.34},{.36,-.1},{.27,-.02},{-.31,-.02},{-.4,-.12},{-.4,-.33}},0);
-    g.box(-.28,-.39,.48,.035,3,.75);
-    g.polygon({{-.3,-.31},{.25,-.31},{.29,-.26},{.29,-.13},{-.3,-.13}},4);
-    g.box(-.2+look*.035,-.275,.11,.09,3);g.box(.07+look*.035,-.275,.11,.09,3);
-    g.box(-.15+look*.05,-.25,.035,.045,1);g.box(.12+look*.05,-.25,.035,.045,1);
-    g.box(-.045,-.095,.1,.025,4);g.line({-.2,-.43},{-.25,-.56},.035,5);g.ellipse({-.26,-.57},.045,.045,2);
-    g.box(-.43,-.27,.065,.12,2);g.box(.36,-.27,.065,.12,2);
+void courierBody(Glyph &g,double time,double activity,double crouch,double look,bool airborne) {
+    const double step=airborne?.13:std::sin(time*9)*(.008+.077*activity),blink=artBlink(time);
+    const double follow=std::sin(time*2.3-.6)*.02+std::sin(time*9-.6)*.01*activity;
+    g.roundBox(-.40,-.04,.20,.33,.075,1);g.roundBox(-.405,-.06,.21,.09,.04,9);
+    g.capsule({-.15,.22},{-.18-step,.40-crouch*.08},.10,0);g.capsule({.14,.22},{.19+step,.40-crouch*.08},.10,0);
+    g.roundBox(-.30-step,.37-crouch*.08,.24,.11,.055,0);g.roundBox(.09+step,.37-crouch*.08,.24,.11,.055,0);
+    g.capsule({-.25,.02},{-.37,.18+step*.45},.10,0);g.ellipse({-.38,.19+step*.45},.068,.065,3);
+    g.capsule({.25,.02},{.39,.12-crouch*.06-follow},.10,0);g.ellipse({.40,.13-crouch*.06-follow},.068,.065,3);
+    g.roundBox(-.27,-.045,.54,.34,.13,3);g.roundBox(-.15,.055,.30,.16,.065,2);
+    g.capsule({-.075,.13},{.075,.13},.032,8);g.ellipse({.20,.025},.025,.025,6);
+    g.capsule({-.17,-.43},{-.20-follow,-.57},.032,0);g.ellipse({-.20-follow,-.58},.052,.052,2);
+    g.roundBox(-.37,-.46,.74,.43,.19,0);g.roundBox(-.29,-.375,.58,.27,.12,3);
+    g.ellipse({-.14+look*.033,-.253},.041,.058*blink,4);g.ellipse({.14+look*.033,-.253},.041,.058*blink,4);
+    if(blink>.4){g.ellipse({-.151+look*.033,-.276},.012,.014,3);g.ellipse({.129+look*.033,-.276},.012,.014,3);}
+    g.capsule({-.038,-.153},{.038,-.153},.020,0);g.ellipse({-.245,-.19},.027,.017,9);g.ellipse({.245,-.19},.027,.017,9);
 }
 void parcel(Glyph &g) {
-    g.polygon({{-.18,-.18},{.12,-.18},{.18,-.12},{.18,.18},{-.18,.18}},2);
-    g.box(-.13,-.13,.26,.26,5);g.box(-.035,-.18,.07,.36,3,.85);
-    g.box(-.18,-.035,.36,.07,2);g.box(.055,.065,.065,.035,0);
-    g.line({-.13,-.13},{-.05,-.05},.018,2);g.line({.13,-.13},{.06,-.06},.018,2);
+    g.roundBox(-.19,-.18,.38,.36,.065,2);g.roundBox(-.18,-.17,.36,.10,.04,8);
+    g.roundBox(-.035,-.18,.07,.36,.025,3);g.roundBox(.055,.035,.085,.075,.022,0);
+    g.capsule({.073,.073},{.092,.09},.014,3);g.capsule({.092,.09},{.122,.055},.014,3);
 }
 void courier(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
     const auto &visit=route.visits[sample.visit];const auto p=sample.progress;
     const double face=visit.exit.x()<visit.center.x()?-1:1;
     targetVisit(art,route,sample);
-    const double open=sample.phase==DevFest::Phase::Hold?smooth((p-.3)/.3):1;
-    portal(art,visit.exit,visit.exit-visit.center,size,open);
+    const double open=sample.phase==DevFest::Phase::Hold?unit(1-smooth(p/.14)+smooth((p-.3)/.3)):1;
+    portal(art,visit.exit,visit.exit-visit.center,size,open,0);
     if(sample.next!=sample.stop)portal(art,visit.nextEntry,route.stops[sample.next].center-visit.nextEntry,size,open*.75);
-    double crouch=sample.phase==DevFest::Phase::Hold?smooth((p-.66)/.16)*(1-smooth((p-.9)/.1)):0;
+    const bool hold=sample.phase==DevFest::Phase::Hold;
+    const double crouch=hold?smooth((p-.66)/.16)*(1-smooth((p-.9)/.1)):0;
     const bool airborne=sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap;
     QPointF point=sample.point;
     if(sample.phase==DevFest::Phase::Departure)point.ry()-=std::sin(pi*p)*size*.48;
     if(sample.phase==DevFest::Phase::Arrival)point.ry()-=std::sin(pi*p)*size*.14;
     if(sample.phase==DevFest::Phase::Gap)point.ry()-=std::sin(pi*p)*size*.25;
-    const double landing=sample.phase==DevFest::Phase::Hold?std::sin(pi*unit(p/.14))*(1-smooth(p/.14)):0;
+    const double landing=hold?artKick(p/.22):0;
     const double opacity=route.stops.size()==1&&sample.phase==DevFest::Phase::Arrival?smooth(p/.16):1;
-    Glyph robot{art,point+QPointF(0,size*(.08*crouch+.04*landing)),size,airborne?face*-.12*std::sin(pi*p):0,face,1-.19*crouch-.12*landing,opacity};
-    courierBody(robot,sample.time*9,crouch,1,airborne);
+    Glyph robot{art,point+QPointF(0,size*(.08*crouch+.08*landing)),size,airborne?face*-.16*std::sin(pi*p):face*(.04*crouch-.055*landing),face*(1+.10*crouch+.08*landing),1-.19*crouch-.14*landing,opacity};
+    const double activity=hold?1-smooth(p/.12)+smooth((p-.86)/.14):1;
+    courierBody(robot,sample.time,activity,crouch,hold?1-.7*std::sin(pi*p):1,airborne);
+    if(hold){
+        Glyph response{art,visit.center+QPointF(0,size*.49),size,0,1,.36};
+        artBurst(response,std::sin(pi*unit(p/.22))*.65,0,.43);
+        const double signal=smooth((p-.32)/.08)*(1-smooth((p-.62)/.10));
+        for(int i=0;i<3;++i)response.ellipse({-.17+i*.17,.06-.10*std::sin(pi*unit((p-.32-i*.025)/.25))},.029,.05,i==0?1:i==1?2:6,signal);
+    }
     // The parcel uses the same spatial clock slightly ahead of the robot. It
     // crosses a real gap first, rather than appearing at the next destination.
     const auto cargo=DevFest::sample(route,sample.time+.85);
     targetVisit(art,route,cargo);
     auto cargoPoint=cargo.point+QPointF(face*size*.48,size*.06);
     if(cargo.phase==DevFest::Phase::Departure||cargo.phase==DevFest::Phase::Gap)cargoPoint.ry()-=std::sin(pi*cargo.progress)*size*.6;
-    Glyph crate{art,cargoPoint,size,cargo.phase==DevFest::Phase::Departure?-.28*face*std::sin(pi*cargo.progress):0,face,1,opacity};parcel(crate);
+    const double cargoSettle=cargo.phase==DevFest::Phase::Hold?artKick(cargo.progress/.24):0;
+    Glyph crate{art,cargoPoint,size,cargo.phase==DevFest::Phase::Departure?-.35*face*std::sin(pi*cargo.progress):face*.12*cargoSettle,face*(1+.12*cargoSettle),1-.12*cargoSettle,opacity};parcel(crate);
 }
 void relay(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
     const int count=int(route.stops.size());const auto p=sample.progress;
@@ -615,62 +663,82 @@ void relay(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,do
         art.targets={route.stops[i].surface};Glyph g{art,route.stops[i].center+QPointF(0,size*.1),size};
         double flip=sample.returning?(i<=sample.stop?1:0):(i<sample.stop?1:0);
         if(i==sample.stop){
-            const double activation=sample.phase==DevFest::Phase::Arrival?0:sample.phase==DevFest::Phase::Hold?smooth(p/.3):1;
+            const double activation=sample.phase==DevFest::Phase::Arrival?0:sample.phase==DevFest::Phase::Hold?artSpring(p/.34):1;
             flip=sample.returning?1-activation:activation;
-            if(turning&&sample.phase==DevFest::Phase::Hold)flip*=1-smooth((p-.66)/.3);
+            if(turning&&sample.phase==DevFest::Phase::Hold)flip*=1-artSpring((p-.66)/.34);
             if(turning&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap))flip=0;
         }
-        g.box(-.34,.32,.68,.055,5);g.box(-.27,-.35,.055,.68,0,.7);g.ellipse({-.245,-.02},.065,.065,2);
-        const double width=.58*std::cos(pi*flip);const double left=-.23+std::min(0.0,width),w=std::max(.025,std::abs(width));
-        g.box(left,-.31,w,.50,flip>.5?1:0);g.box(left+w*.14,-.25,w*.72,.35,4);
-        if(flip>.5){g.line({left+w*.2,-.08},{left+w*.43,.015},.035,3);g.line({left+w*.43,.015},{left+w*.8,-.17},.035,3);}
-        else {g.box(left+w*.23,-.19,w*.17,.2,2);g.box(left+w*.57,-.19,w*.17,.2,2);}
-        g.line({left,-.33},{left+w,-.33},.025,3,.65);
+        const double receive=i==sample.stop&&sample.phase==DevFest::Phase::Hold?artKick(p/.34):0;
+        g.roundBox(-.38,.29,.75,.10,.05,5);g.capsule({-.25,.29},{-.25,-.31},.055,0);g.ellipse({-.25,-.035},.068,.068,2);
+        const double width=.60*std::cos(pi*flip),left=-.25+std::min(0.0,width),w=std::max(.025,std::abs(width)),top=-.31-.06*receive;
+        g.roundBox(left,top,w,.49+.06*receive,.11,flip>.5?6:0);g.roundBox(left+w*.1,top+.06,w*.80,.35,.08,3);
+        if(flip>.5){g.capsule({left+w*.23,top+.24},{left+w*.43,top+.32},.037,6);g.capsule({left+w*.43,top+.32},{left+w*.78,top+.14},.037,6);}
+        else {
+            g.roundBox(left+w*.19,top+.14,w*.19,.065,.02,1);g.roundBox(left+w*.45,top+.14,w*.34,.065,.02,5);
+            g.roundBox(left+w*.19,top+.26,w*.60,.055,.02,5);
+        }
+        for(int dot=0;dot<3;++dot){const double wave=i==sample.stop?std::sin(pi*unit((p-dot*.055)/.4)):0;g.ellipse({-.13+dot*.16,.34-.025*wave},.022,.022,dot==0?1:dot==1?2:6);}
+        if(receive>.01)artBurst(g,receive,2,.53);
     }
     targetVisit(art,route,sample);
     const bool acknowledgement=sample.returning||(turning&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap||(sample.phase==DevFest::Phase::Hold&&p>.66)));
-    const double rotate=(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap?std::sin(pi*p):0)*pi*.5;
+    const bool travelling=sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap;
+    const double rotate=(travelling?std::sin(pi*p):0)*pi*.5;
+    const double catchPulse=sample.phase==DevFest::Phase::Hold?artKick(p/.30):0;
     QPointF point=sample.point+QPointF(0,-size*.49);
-    if(sample.phase==DevFest::Phase::Hold)point.ry()-=size*.05*std::sin(pi*p);
-    Glyph packet{art,point,size*.54,rotate,1,1,1};
-    packet.box(-.5,-.5,1,1,acknowledgement?2:0);packet.box(-.34,-.34,.68,.68,4);
-    if(acknowledgement){packet.line({-.22,0},{-.04,.17},.10,3);packet.line({-.04,.17},{.25,-.19},.10,3);}
-    else {packet.box(-.23,-.23,.46,.46,3);packet.box(-.1,-.1,.2,.2,1);}
-    if(sample.phase!=DevFest::Phase::Hold)for(int i=1;i<=3;++i){const auto trail=point-sample.heading*(size*(.4+i*.16));art.ellipse(trail,size*.03,size*.03,acknowledgement?2:0,.5-i*.1,pi/4,4);}
-}
-void foldedSheet(Glyph &g,double progress) {
-    g.polygon({{-.49,0},{0,-.43},{.49,0},{0,.43}},3);
-    g.polygon({{-.49,0},{0,0},{0,.43}},0,.65);
-    g.line({-.47,0},{.47,0},.012,5,.7);g.line({0,-.41},{0,.41},.012,5,.7);
-    for(int fold=0;fold<3;++fold){
-        const double t=smooth((progress-fold*.27)/.22),reach=.45*std::cos(pi*t);
-        if(fold==0)g.polygon({{0,-.43},{0,.43},{reach,0}},t>.5?0:3);
-        if(fold==1)g.polygon({{-.45,0},{.45,0},{0,-reach}},t>.5?1:3,.9);
-        if(fold==2)g.polygon({{-.32,0},{.32,0},{reach*.6,.32}},t>.5?0:3);
+    if(sample.phase==DevFest::Phase::Hold)point.ry()+=size*(.075*catchPulse-.05*std::sin(pi*p));
+    Glyph packet{art,point,size*.54,rotate,1+.18*catchPulse,1-.18*catchPulse,1};
+    const double morph=travelling?.55*(1-std::sin(pi*p)):.55;
+    packet.softShape({0,0},.5,.5,morph,0,acknowledgement?6:0);packet.softShape({0,0},.34,.34,morph,0,3);
+    if(acknowledgement){packet.capsule({-.20,0},{-.04,.16},.085,6);packet.capsule({-.04,.16},{.24,-.18},.085,6);}
+    else {
+        packet.capsule({-.12,-.14},{-.26,0},.065,0);packet.capsule({-.26,0},{-.12,.14},.065,0);
+        packet.capsule({.12,-.14},{.26,0},.065,0);packet.capsule({.26,0},{.12,.14},.065,0);
+        packet.ellipse({0,-.38},.035,.035,2);
+    }
+    if(sample.phase!=DevFest::Phase::Hold)for(int i=1;i<=3;++i){
+        Glyph trace{art,point-sample.heading*(size*(.34+i*.15)),size,std::atan2(sample.heading.y(),sample.heading.x())};
+        trace.capsule({-.035,0},{.035,0},.045,acknowledgement?6:0,.42-i*.08);
     }
 }
-void heronBody(Glyph &g,double wing,double flight) {
-    const double wingY=-.20-.51*(.5+.5*wing);
-    g.polygon({{-.11,.04},{.28,wingY*.88},{.48,-.12}},1,.8);g.polygon({{-.11,.04},{.48,-.12},{.13,.13}},1,.8);
-    g.line({-.04,.11},{-.1,.39*(1-flight)+.15*flight},.025,2);g.line({.08,.12},{.12,.4*(1-flight)+.13*flight},.025,2);
-    g.line({-.1,.39*(1-flight)+.15*flight},{.04,.4*(1-flight)+.18*flight},.025,2);
-    g.line({.12,.4*(1-flight)+.13*flight},{.25,.4*(1-flight)+.17*flight},.025,2);
-    g.polygon({{-.48,.05},{-.22,-.16},{.19,-.08},{.3,.08},{-.12,.2}},3);
-    g.polygon({{-.48,.05},{-.13,.04},{-.12,.2}},0);
-    g.polygon({{-.08,.08},{-.64,wingY},{-.18,-.17}},3);g.polygon({{-.08,.08},{-.18,-.17},{.12,.06}},3);
-    g.polygon({{-.64,wingY},{-.31,wingY*.65},{-.08,.08}},0,.8);
-    g.polygon({{.10,.04},{.17,-.34},{.27,-.28},{.24,.08}},3);g.polygon({{.17,-.34},{.3,-.47},{.4,-.41},{.27,-.28}},3);
-    g.polygon({{.17,-.34},{.24,-.32},{.24,.08},{.1,.04}},0,.7);
-    g.polygon({{.28,-.48},{.45,-.46},{.46,-.36},{.30,-.36}},3);
-    g.polygon({{.44,-.435},{.72,-.395},{.45,-.37}},2);
-    g.ellipse({.39,-.422},.025,.025,4);g.ellipse({.397,-.429},.008,.008,3);
-    g.line({.29,-.47},{.18,-.52},.022,1);
+void foldedSheet(Glyph &g,double progress) {
+    g.softShape({0,0},.34,.34,.75,pi/4,3);
+    g.polygon({{-.47,0},{0,0},{0,.47}},5);
+    g.capsule({-.39,0},{.39,0},.013,5);g.capsule({0,-.39},{0,.39},.013,5);
+    for(int fold=0;fold<3;++fold){
+        const double t=artSpring((progress-fold*.27)/.24),reach=.43*std::cos(pi*t);
+        if(fold==0)g.polygon({{0,-.43},{0,.43},{reach,0}},t>.5?0:3);
+        if(fold==1)g.polygon({{-.43,0},{.43,0},{0,-reach}},t>.5?2:3);
+        if(fold==2)g.polygon({{-.30,0},{.30,0},{reach*.6,.30}},t>.5?6:3);
+    }
+    g.ellipse({0,0},.038,.038,1);
+}
+void heronBody(Glyph &g,double wing,double flight,double time) {
+    const double wingY=-.20-.44*(.5+.5*wing),nod=.018*std::sin(time*2.1),blink=artBlink(time,.35);
+    const double legY=.39*(1-flight)+.15*flight;
+    g.polygon({{-.07,.04},{.32,wingY*.82},{.45,wingY*.82+.07},{.18,.10}},5);
+    g.polygon({{.05,-.02},{.32,wingY*.82},{.38,wingY*.82+.035}},6);
+    g.capsule({-.04,.11},{-.1,legY},.028,2);g.capsule({.08,.12},{.12,legY+.01},.028,2);
+    g.capsule({-.1,legY},{.035,legY+.012},.028,2);g.capsule({.12,legY+.01},{.25,legY+.015},.028,2);
+    g.polygon({{-.48,.035},{-.22,-.13},{-.03,.10},{-.17,.17}},0);
+    g.ellipse({-.06,.01},.29,.17,3);g.ellipse({-.10,.08},.22,.08,5);
+    g.polygon({{-.08,.075},{-.60,wingY},{-.50,wingY-.065},{-.12,-.17}},3);
+    g.polygon({{-.08,.075},{-.60,wingY},{-.31,wingY*.70}},0);
+    g.ellipse({-.55,wingY-.015},.061,.035,3);
+    g.capsule({.13,.025},{.20,-.28+nod},.105,3);g.capsule({.20,-.28+nod},{.32,-.40+nod},.10,3);
+    g.capsule({.115,-.01},{.165,-.22+nod},.028,5);
+    g.ellipse({.355,-.40+nod},.108,.076,3);
+    g.polygon({{.435,-.425+nod},{.70,-.39+nod},{.438,-.365+nod}},2);
+    g.ellipse({.388,-.417+nod},.024,.031*blink,4);
+    if(blink>.4)g.ellipse({.394,-.427+nod},.008,.009,3);
+    g.capsule({.29,-.45+nod},{.19,-.49+nod+.012*wing},.026,1);
 }
 void paperBoat(Glyph &g) {
-    g.polygon({{-.54,-.02},{.52,-.02},{.28,.24},{-.27,.24}},3);
-    g.polygon({{-.54,-.02},{0,.16},{-.27,.24}},0);g.polygon({{.52,-.02},{0,.16},{.28,.24}},1,.8);
-    g.polygon({{-.34,-.02},{0,-.32},{.31,-.02}},3);g.polygon({{0,-.32},{.31,-.02},{0,.08}},0,.6);
-    g.line({-.46,.0},{.46,.0},.018,5);
+    g.polygon({{-.51,-.01},{.51,-.01},{.28,.23},{-.27,.23}},3);
+    g.polygon({{-.51,-.01},{0,.15},{-.27,.23}},0);g.polygon({{.51,-.01},{0,.15},{.28,.23}},5);
+    g.polygon({{-.32,-.02},{0,-.34},{.31,-.02}},3);g.polygon({{0,-.34},{.31,-.02},{0,.07}},0);
+    g.roundBox(-.49,-.035,.98,.07,.035,3);g.roundBox(.23,.06,.10,.045,.02,2);
+    g.capsule({0,-.34},{0,-.43},.018,6);g.polygon({{0,-.43},{.13,-.39},{0,-.36}},1);
 }
 void heron(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
     targetVisit(art,route,sample);const double p=sample.progress;const bool first=sample.stop==0,last=sample.stop==route.stops.size()-1;
@@ -686,33 +754,49 @@ void heron(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,do
     if(first&&sample.phase==DevFest::Phase::Arrival)visibility=smooth(p/.18);
     if(last&&sample.phase==DevFest::Phase::Gap)visibility=1-smooth(p/.3);
     auto point=sample.point;
-    const double flight=hold?0:1;
+    const double flight=hold?1-smooth(p/.15)+smooth((p-.81)/.19):1;
     if(!hold)point.ry()-=std::sin(pi*p)*size*(boat>.5?.04:.22);
-    Glyph g{art,point,size,boat>.5?std::sin(sample.time*2)*.04:std::clamp(sample.heading.y()*face,-.45,.45)*.23,face,1,visibility};
-    if(sheet>.002){g.alpha=sheet*visibility;foldedSheet(g,hold?p/.62:0);}
-    if(bird>.002){g.alpha=bird*visibility;heronBody(g,std::sin(sample.time*3.1),flight);}
-    if(boat>.002){g.alpha=boat*visibility;paperBoat(g);for(int i=0;i<3;++i){const double w=.32+i*.13,shift=.06*std::sin(sample.time*2+i);g.line({-w+shift,.31+i*.09},{w+shift,.31+i*.09},.012,0,.38-i*.08);}}
+    const double settle=hold?artKick(p/.23):0;
+    point.ry()+=size*.055*settle;
+    Glyph g{art,point,size,boat>.5?std::sin(sample.time*2)*.05:std::clamp(sample.heading.y()*face,-.45,.45)*.23,face*(1+.06*settle),1-.09*settle,visibility};
+    if(sheet>.002){g.alpha=sheet*visibility;g.angle+=.10*artKick((p-.13)/.44);foldedSheet(g,hold?p/.62:0);g.angle-=.10*artKick((p-.13)/.44);}
+    if(bird>.002){
+        g.alpha=bird*visibility;
+        const double flap=std::sin(sample.time*3.1)*(flight*.72+.28)+.3*artKick((p-.65)/.35);
+        heronBody(g,flap,unit(flight),sample.time);
+        if(hold&&!first){Glyph landing=g;landing.origin+=QPointF(0,size*.41);landing.squash=.25;artBurst(landing,std::sin(pi*unit(p/.24))*.65,2,.37);}
+    }
+    if(boat>.002){
+        g.alpha=boat*visibility;paperBoat(g);
+        for(int i=0;i<3;++i){const double w=.29+i*.13,shift=.06*std::sin(sample.time*2+i),ripple=.8+.2*std::sin(sample.time*2-i);g.capsule({-w*ripple+shift,.32+i*.085},{w*ripple+shift,.32+i*.085},.018,0,.42-i*.10);}
+    }
+    if(first&&hold&&p>.37&&p<.7){g.alpha=visibility;artBurst(g,std::sin(pi*unit((p-.37)/.33))*.7,2,.57);}
 }
 void pinball(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
     const auto &visit=route.visits[sample.visit];const double p=sample.progress;const bool last=sample.stop==route.stops.size()-1;
     const double hold=sample.phase==DevFest::Phase::Hold?p:-1;
     const double compression=hold>=0?smooth((hold-.42)/.14)*(1-smooth((hold-.71)/.12)):0;
+    static const int colors[]={0,1,2,6};
     for(int i=0;i<route.stops.size();++i){
         if(route.stops.size()>10&&std::abs(i-sample.stop)>4)continue;
         art.targets={route.stops[i].surface};Glyph bumper{art,route.stops[i].center+QPointF(0,-size*.1),size};
         const double impact=i==sample.stop&&hold>=0?(1-smooth(hold/.2)):0;
-        const int sides=3+i%4;QPolygonF outer,inner;
-        for(int j=0;j<sides;++j){const double a=2*pi*j/sides-pi/2;outer<<QPointF(std::cos(a),std::sin(a))*(.30+impact*.05);inner<<QPointF(std::cos(a),std::sin(a))*.20;}
-        bumper.polygon(outer,i%2);bumper.polygon(inner,4);bumper.ellipse({0,0},.105,.105,2);bumper.ellipse({-.025,-.03},.035,.025,3);
-        if(impact>.01)for(int j=0;j<4;++j){const double a=pi*j/2+pi/4;bumper.line(QPointF(std::cos(a),std::sin(a))*.37,QPointF(std::cos(a),std::sin(a))*(.4+.18*impact),.025,2,impact);}
+        const double recoil=i==sample.stop&&hold>=0?artKick(hold/.32):0;
+        const double morph=.35+.27*std::sin(sample.time*1.4+i*1.7),radius=.30+.06*impact+.025*recoil;
+        bumper.softShape({0,0},radius,radius,morph,i*pi/4,colors[i%4]);
+        bumper.softShape({0,0},.22+.025*recoil,.22-.025*recoil,morph,i*pi/4,3);
+        bumper.ellipse({0,0},.105,.105,colors[i%4]);bumper.ellipse({-.028,-.035},.031,.022,3);
+        for(int dot=0;dot<3;++dot){const double a=-pi/2+dot*2*pi/3+.08*std::sin(sample.time*1.5+i);bumper.ellipse({std::cos(a)*.27,std::sin(a)*.27},.018,.018,3);}
+        artBurst(bumper,impact,colors[i%4],.36);
     }
     targetVisit(art,route,sample);
     const double face=visit.exit.x()<visit.center.x()?-1:1;
     Glyph spring{art,visit.center,size,0,face};
-    spring.box(.29,.45,.32,.075,5);spring.box(.31,.49,.28,.035,0);
-    QPolygonF coils;for(int i=0;i<=10;++i)coils<<QPointF(.45+(i==0||i==10?0:(i%2?.075:-.075)),.45-(.24-.13*compression)*i/10);
-    spring.stroke(coils,.025,3);spring.box(.29,.18+.13*compression,.32,.045,2);
-    portal(art,visit.exit,visit.exit-visit.center,size*.82,sample.phase==DevFest::Phase::Hold?smooth((p-.6)/.2):1,0);
+    spring.roundBox(.28,.45,.34,.09,.045,0);spring.roundBox(.33,.49,.24,.055,.027,5);
+    const double release=hold>=0?artKick((p-.71)/.29):0;
+    for(int i=0;i<3;++i){const double y=.40-i*(.066-.035*compression)-.018*release;spring.capsule({.36-.035*compression,y},{.54+.035*compression,y},.045,5);}
+    spring.roundBox(.28,.17+.13*compression-.025*release,.34,.075,.037,2);
+    portal(art,visit.exit,visit.exit-visit.center,size*.82,sample.phase==DevFest::Phase::Hold?unit(1-smooth(p/.14)+smooth((p-.6)/.2)):1,0);
     QPointF point=sample.point;
     double radius=size*.19,visibility=1;
     if(sample.phase==DevFest::Phase::Arrival)point+=QPointF(-face*size*.32*p,-size*(.1*p+.18*std::sin(pi*p)));
@@ -727,31 +811,41 @@ void pinball(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,
     if(sample.phase==DevFest::Phase::Departure)point.ry()-=size*.38*std::sin(pi*p);
     if(last&&(sample.phase==DevFest::Phase::Departure||sample.phase==DevFest::Phase::Gap))visibility=0;
     if(sample.stop==0&&sample.phase==DevFest::Phase::Arrival)visibility=smooth(p/.15);
-    if(last){spring.line({-.25,.62},{.25,.62},.035,1);spring.line({-.19,.68},{.19,.68},.025,0,.6);}
-    if(visibility>.002&&radius>.01){art.ellipse(point,radius,radius,3,visibility);art.ellipse(point+QPointF(radius*.2,radius*.22),radius*.72,radius*.67,0,visibility);art.ellipse(point+QPointF(-radius*.33,-radius*.38),radius*.33,radius*.25,3,visibility);art.ellipse(point+QPointF(-radius*.47,-radius*.46),radius*.095,radius*.09,4,visibility);}
-}
-void geckoHead(Glyph &g) {
-    g.ellipse({.31,0},.19,.15,6);g.ellipse({.45,.015},.09,.105,6);
-    g.ellipse({.30,-.135},.075,.075,2);g.ellipse({.33,-.14},.031,.049,4);g.ellipse({.344,-.158},.012,.014,3);
-    g.ellipse({.34,.12},.06,.06,2);g.ellipse({.362,.12},.025,.039,4);g.ellipse({.37,.102},.009,.012,3);
-    g.line({.43,.045},{.51,.03},.012,4);g.ellipse({.47,-.025},.012,.012,4);
-}
-void geckoBody(Glyph &g,double gait,double grip) {
-    QPolygonF tail;
-    const QPointF a(-.24,.01),b(-.54,.26),c(-.91,-.28+std::sin(gait*.35)*.07),d(-.64,-.37);
-    for(int i=0;i<=9;++i){const double t=i/9.0,q=1-t;tail<<a*(q*q*q)+b*(3*q*q*t)+c*(3*q*t*t)+d*(t*t*t);}
-    for(int i=1;i<tail.size();++i)g.line(tail[i-1],tail[i],.14*(1-double(i)/tail.size())+.008,6);
-    for(int leg=0;leg<4;++leg){
-        const double side=leg%2?1:-1,x=leg<2?.14:-.23,step=std::sin(gait+(leg==0||leg==3?0:pi))*.075*(1-grip*.7);
-        const QPointF shoulder(x,side*.08),elbow(x-.10+step,side*.27),foot(x+.10+step,side*.37);
-        g.line(shoulder,elbow,.082,1);g.line(elbow,foot,.064,6);g.ellipse(foot,.053,.05,6);
-        for(int toe=0;toe<3;++toe){const QPointF end=foot+QPointF((toe-1)*.075+.035,side*(.105-std::abs(toe-1)*.025));g.line(foot,end,.022,6);g.ellipse(end,.025,.02,3,.9);}
+    if(last){spring.capsule({-.22,.62},{.22,.62},.05,5);spring.capsule({-.15,.68},{.15,.68},.025,0,.7);}
+    if(visibility>.002&&radius>.01){
+        const double squash=hold>=0?.12*compression-.10*artKick(p/.22):0;
+        if(sample.phase==DevFest::Phase::Departure)for(int i=1;i<=3;++i){
+            const auto trail=point-sample.heading*(radius*(2+i*.75));art.ellipse(trail,radius*(.22-i*.035),radius*(.22-i*.035),i==1?2:5,(.34-i*.07)*visibility);
+        }
+        Glyph ball{art,point,radius*2,sample.time*1.6,1+squash,1-squash,visibility};
+        ball.softShape({0,0},.50,.50,compression*.30,0,3);ball.softShape({.07,.06},.36,.35,compression*.30,0,0);
+        ball.ellipse({-.15,-.18},.14,.105,3);ball.ellipse({.23,.19},.065,.065,2);
     }
-    g.ellipse({-.07,.015},.32,.16,6);g.ellipse({-.1,.045},.26,.09,0,.6);
-    g.polygon({{-.3,-.015},{-.13,-.07},{-.13,.015}},1,.75);g.polygon({{-.13,-.07},{.03,-.025},{-.13,.015}},1,.75);
-    g.polygon({{.03,-.025},{.16,-.07},{.22,.015}},1,.75);g.polygon({{.03,-.025},{.22,.015},{.04,.055}},1,.75);
-    for(int i=0;i<3;++i)g.ellipse({-.22+i*.14,-.085},.022,.025,3,.8);
-    geckoHead(g);
+}
+void geckoHead(Glyph &g,double time,double look=0) {
+    const double blink=artBlink(time,.65);
+    g.softShape({.33,0},.205,.15,.28,0,6);g.ellipse({.46,.015},.085,.10,6);
+    g.ellipse({.30,-.13},.078,.078,3);g.ellipse({.323+look*.02,-.132},.032,.048*blink,4);
+    g.ellipse({.34,.12},.065,.065,3);g.ellipse({.359+look*.02,.12},.028,.039*blink,4);
+    if(blink>.4){g.ellipse({.333+look*.02,-.15},.011,.013,3);g.ellipse({.368+look*.02,.105},.009,.011,3);}
+    g.capsule({.425,.05},{.475,.056},.013,4);g.capsule({.475,.056},{.505,.037},.013,4);g.ellipse({.475,-.026},.010,.010,4);
+}
+void geckoBody(Glyph &g,double gait,double grip,double time,double curiosity) {
+    QPolygonF tail;
+    const double lag=.075*std::sin(time*2.3-.7)*(1-grip*.55);
+    const QPointF a(-.24,.01),b(-.54,.25+lag*.3),c(-.90,-.25+lag),d(-.63,-.37+lag*.65);
+    for(int i=0;i<=8;++i){const double t=i/8.0,q=1-t;tail<<a*(q*q*q)+b*(3*q*q*t)+c*(3*q*t*t)+d*(t*t*t);}
+    for(int i=1;i<tail.size();++i)g.capsule(tail[i-1],tail[i],.14*(1-double(i)/tail.size())+.012,i==tail.size()-1?0:6);
+    for(int leg=0;leg<4;++leg){
+        const double side=leg%2?1:-1,x=leg<2?.14:-.23,step=std::sin(gait+(leg==0||leg==3?0:pi))*.075*(1-grip*.92);
+        const double wave=leg==0?curiosity:0;
+        const QPointF shoulder(x,side*.08),elbow(x-.10+step+.04*wave,side*(.27-.055*wave)),foot(x+.10+step+.07*wave,side*(.37-.12*wave));
+        g.capsule(shoulder,elbow,.078,6);g.capsule(elbow,foot,.060,6);g.ellipse(foot,.052,.047,6);
+        for(int toe=0;toe<3;++toe){const QPointF end=foot+QPointF((toe-1)*.071+.035,side*(.095-std::abs(toe-1)*.025));g.capsule(foot,end,.026,6);g.ellipse(end,.024,.020,3);}
+    }
+    g.ellipse({-.07,.015},.32,.16,6);g.ellipse({-.09,.066},.25,.075,7);
+    g.roundBox(-.245,-.065,.105,.065,.030,0);g.ellipse({-.055,-.05},.039,.038,2);g.roundBox(.035,-.073,.080,.063,.029,1);
+    geckoHead(g,time,.7+curiosity*.3);
 }
 void gecko(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,double size) {
     const auto &visit=route.visits[sample.visit];const double p=sample.progress;
@@ -764,15 +858,29 @@ void gecko(Art &art,const DevFest::Route &route,const DevFest::Sample &sample,do
         point+=QPointF(0,std::sin(p*2*pi)*size*.015);
     }
     double alpha=1;if(route.stops.size()==1&&sample.phase==DevFest::Phase::Arrival)alpha=smooth(p/.16);
-    Glyph g{art,point,size,std::atan2(heading.y(),heading.x()),1,1,alpha};
-    geckoBody(g,sample.time*6,sample.phase==DevFest::Phase::Hold?1:0);
+    const bool hold=sample.phase==DevFest::Phase::Hold;
+    const double anticipation=hold?smooth((p-.72)/.11)*(1-smooth((p-.9)/.1)):0;
+    const double grip=hold?smooth(p/.12)*(1-smooth((p-.86)/.14)):0;
+    // Landing transients finish in seconds, independently of panel travel and
+    // dwell length. Settled poses keep their shared-clock output-pixel size.
+    const double heldSeconds=hold?sample.time-visit.arriveEnd:0;
+    const double settle=hold?artKick(heldSeconds/.65):0,breath=.012*std::sin(sample.time*2.7)*grip;
+    Glyph g{art,point,size,std::atan2(heading.y(),heading.x()),1-.045*anticipation+.045*settle,1+.075*anticipation-.065*settle+breath,alpha};
+    const double curiosity=hold?smooth((p-.32)/.12)*(1-smooth((p-.66)/.15)):0;
+    geckoBody(g,sample.time*6,grip,sample.time,curiosity);
+    if(hold){
+        Glyph response{art,g.point({-.34,0}),size,g.angle};
+        const double stamp=std::sin(pi*unit(heldSeconds/.75))*.6;
+        artBurst(response,stamp,6,.41);
+        if(curiosity>.002){g.capsule({.43,-.27},{.46,-.35},.023,2,curiosity);g.ellipse({.50,-.22},.022,.022,1,curiosity);}
+    }
     // A brief separate eye/toe peek precedes the incoming body across a broad
     // gap. It remains clipped to the destination's real edge.
     if(sample.phase==DevFest::Phase::Gap&&visit.gapDistance>size*.7){
         const double peek=smooth((p-.42)/.19)*(1-smooth((p-.82)/.18));
         if(peek>.002){art.targets={route.stops[sample.next].surface};const auto inward=DevFest::direction(route.stops[sample.next].center-visit.nextEntry);
-            Glyph head{art,visit.nextEntry-inward*(size*.25),size,std::atan2(inward.y(),inward.x()),1,1,peek};geckoHead(head);
-            for(int side:{-1,1})for(int toe=0;toe<3;++toe)head.line({.24,side*.18},{.34+toe*.035,side*(.2+toe*.04)},.022,6);
+            Glyph head{art,visit.nextEntry-inward*(size*.25),size,std::atan2(inward.y(),inward.x()),1,1,peek};geckoHead(head,sample.time,1);
+            for(int side:{-1,1})for(int toe=0;toe<3;++toe)head.capsule({.24,side*.18},{.34+toe*.035,side*(.2+toe*.04)},.027,6);
         }
     }
 }

@@ -1,5 +1,14 @@
 # Potato Mapper roadmap
 
+## DevFest Expressive · 0.9.16
+
+- [x] Modernize all ten event scenes with Google-style shapes, typography and purposeful motion, preserving gameplay, routes, controls and the editor layout. [Implementation](docs/0.9.16-devfest-expressive.md).
+- [x] Review native full-loop films for Falling Blocks and Toronto, pass the 205-check native integration suite, and fix the routed gecko's panel-size-dependent landing transient. The unchanged route suite passes after the correction.
+- [x] Refresh all ten embedded thumbnails from native output, with projector-resolution capture for the small routed characters.
+- [x] Install the checked portable build, preserve all 26 protected project/index/media files through update and reopen, and retain 0.9.15 for rollback. The downloaded EXE opens with a Windows-only PATH and all 113 packaged files match the ZIP.
+- [ ] Publish 0.9.16 and refresh the existing download site with both native films.
+- [ ] Rehearse the real projector and event panels; local renders do not establish venue black level, focus or alignment.
+
 ## DevFest 2026 · 0.9.15
 
 - [x] Implement ten distinct scenes, native sideways collection menu, editable routes, rendered thumbnails and three examples without moving existing controls. [Implementation](docs/0.9.15-devfest-2026.md).

@@ -8,6 +8,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <array>
 
 class Canvas : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
     Q_OBJECT
@@ -67,6 +68,10 @@ private:
     void drawDynamic(const Surface &surface,int surfaceIndex);
     struct Texture {GLuint id=0,chroma=0;quint64 revision=0;QSize size;bool yuv=false;};
     QHash<QString,Texture> textures;
+    struct TypeTexture {GLuint id=0;std::array<float,12> ratios{};quint64 used=0;};
+    QHash<QString,TypeTexture> devfestTypes;
+    quint64 typeUse=0;
+    void bindDevfestType(const QString &title);
     double zoom=1;
     QPointF pan,lastMouse,dragStart;
     int activeHandle=-1;

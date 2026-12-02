@@ -201,7 +201,7 @@ inline Title encodeTitle(const QString &text){
 }
 } // namespace PotatoDevfest
 
-inline void potatoDevfestUniforms(QOpenGLShaderProgram &program,int pattern,double phase,const QString &title){
+inline void potatoDevfestUniforms(QOpenGLShaderProgram &program,int pattern,double phase,const QString &){
     if(pattern!=28)return;
     const auto frame=PotatoDevfest::frame(phase);
     program.setUniformValueArray("dfBoard",frame.board.data(),int(frame.board.size()));
@@ -215,11 +215,4 @@ inline void potatoDevfestUniforms(QOpenGLShaderProgram &program,int pattern,doub
     program.setUniformValueArray("dfActiveCells",active.data(),4);
     program.setUniformValueArray("dfGhostCells",ghost.data(),4);
     program.setUniformValueArray("dfNextCells",next.data(),4);
-    // Avoid re-encoding unchanged title text. GPU state is still set for each
-    // surface, since editor/output canvases and different titles can alternate.
-    static thread_local QString cachedText;
-    static thread_local PotatoDevfest::Title cachedTitle=PotatoDevfest::encodeTitle(QString());
-    if(cachedText!=title){cachedText=title;cachedTitle=PotatoDevfest::encodeTitle(title);}
-    program.setUniformValueArray("dfTitleGlyphs",cachedTitle.words.data(),int(cachedTitle.words.size()));
-    program.setUniformValue("dfTitleLengths",QVector2D(float(cachedTitle.lengths[0]),float(cachedTitle.lengths[1])));
 }
