@@ -3,218 +3,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101d19">
-  <meta name="description" content="Download Potato Mapper for Windows. Map ten DevFest 2026 animations, Christmas scenes, photos and looping video with one projector.">
-  <meta property="og:title" content="Potato Mapper — DevFest 2026 in lights">
-  <meta property="og:description" content="A rounded falling-block game frame and an animated Toronto skyline that reveals the DevFest title. All ten DevFest scenes and Christmas scenes are included.">
+  <meta name="theme-color" content="#0b101c">
+  <meta name="description" content="Your wall. Your stage. Download Potato Mapper for Windows and map DevFest animations, Christmas scenes, images and video with one projector. No watermark.">
+  <meta property="og:title" content="Potato Mapper — Your wall. Your stage.">
+  <meta property="og:description" content="Projection mapping for Windows. Watch the actual animations, download the app and make something move.">
   <meta property="og:type" content="website">
-  <title>Potato Mapper — DevFest 2026 projection mapping for Windows</title>
+  <meta property="og:image" content="https://potato-mapper.batibandit.chatgpt.site/assets/devfest-toronto.png">
+  <title>Potato Mapper — Your wall. Your stage.</title>
   <link rel="icon" type="image/png" href="./assets/potato-mark.png">
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./preview.js"></script>
 </head>
 <body>
+  <div class="projection-field" id="projection-field" aria-hidden="true" data-running="false">
+    <div class="projection-square square-blue"><span class="projection-face"></span></div>
+    <div class="projection-square square-red"><span class="projection-face"></span></div>
+    <div class="projection-square square-yellow"><span class="projection-face"></span></div>
+    <div class="projection-square square-green"><span class="projection-face"></span></div>
+    <div class="projection-square square-violet"><span class="projection-face"></span></div>
+    <div class="projection-square square-blue-small"><span class="projection-face"></span></div>
+    <div class="projection-square square-red-small"><span class="projection-face"></span></div>
+    <div class="projection-square square-mint"><span class="projection-face"></span></div>
+  </div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
-    <div class="wrap masthead">
-      <a class="brand" href="./" aria-label="Potato Mapper home">
-        <img src="./assets/potato-mark.png" width="42" height="42" alt="">
-        <span>Potato Mapper</span>
+    <div class="wrap header-inner">
+      <a class="brand" href="#main" aria-label="Potato Mapper home">
+        <img src="./assets/potato-mark.png" width="48" height="48" alt="">
+        <span>POTATO <b>MAPPER</b><small>Projection mapping for Windows</small></span>
       </a>
-      <nav aria-label="Main navigation">
-        <a href="#scenes">Scenes</a>
-        <a href="#quick-start">Quick start</a>
-        <a class="release-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.16">Release notes</a>
-      </nav>
+      <nav aria-label="Main navigation"><a href="#devfest">DevFest</a><a href="#christmas">Christmas</a><a href="#quick-start">Get started</a></nav>
+      <div class="header-actions"><button class="motion-toggle" id="motion-toggle" type="button" hidden>Pause motion</button><a class="button button-small" href="#download">Download</a></div>
     </div>
   </header>
-
   <main id="main">
-    <div class="show">
-      <div class="wrap hero">
-        <section class="intro" aria-labelledby="headline">
-          <p class="eyebrow"><span class="rule" aria-hidden="true"></span>DevFest 2026 <a class="edition-version" href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.16" aria-label="Release notes for version 0.9.16">v0.9.16</a></p>
-          <h1 id="headline">DevFest<br> <em>in lights.</em><span class="glints" aria-hidden="true"></span></h1>
-          <p class="lede">Send a parcel robot from panel to panel or light up the Toronto waterfront with one projector. <a href="#devfest-scenes">Explore all ten DevFest scenes.</a></p>
-          <div class="download-choices">
-            <a class="download" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.exe">
-              <span class="windows-mark" aria-hidden="true"></span>Download for Windows
-            </a>
-            <a class="zip-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.zip">Portable ZIP</a>
-          </div>
-          <p class="download-meta">Windows x64 <span>·</span> Self-extracting EXE <span>·</span> Watermark-free</p>
-        </section>
-
-        <fieldset class="gallery" id="scenes">
-          <legend class="sr-only">Choose a scene preview</legend>
-          <input class="scene-radio" type="radio" name="scene" id="devfest" checked>
-          <input class="scene-radio" type="radio" name="scene" id="santa">
-          <input class="scene-radio" type="radio" name="scene" id="north">
-          <input class="scene-radio" type="radio" name="scene" id="evergreen">
-          <input class="scene-radio" type="radio" name="scene" id="clocktower">
-          <input class="scene-radio" type="radio" name="scene" id="nutcracker">
-          <div class="gallery-heading">
-            <span><i class="frame-icon" aria-hidden="true"></i>Scene previews</span>
-            <div class="film-links">
-              <a class="watch-preview" href="./assets/devfest-blocks.mp4" data-player="devfest-blocks-preview" aria-haspopup="dialog" aria-controls="devfest-blocks-preview"><i aria-hidden="true"></i>Watch DevFest: Blocks</a>
-              <a class="watch-preview" href="./assets/devfest-toronto.mp4" data-player="devfest-toronto-preview" aria-haspopup="dialog" aria-controls="devfest-toronto-preview"><i aria-hidden="true"></i>Watch DevFest: Toronto</a>
-              <a class="watch-preview" href="./assets/santa-flight.mp4" data-player="santa-preview"><i aria-hidden="true"></i>Watch Santa</a>
-              <a class="watch-preview" href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" data-player="motion-preview"><i aria-hidden="true"></i>Christmas film</a>
-            </div>
-          </div>
-          <div class="screen">
-            <figure class="scene scene-devfest">
-              <img src="./assets/devfest-2026.png" width="640" height="360" fetchpriority="high" alt="Google-colour Toronto skyline with rounded towers, the CN Tower, moving trains and boats against black.">
-              <figcaption><span>DevFest 2026</span><span class="frame-count"><b>01</b> / 06</span></figcaption>
-            </figure>
-            <figure class="scene scene-santa">
-              <img src="./assets/santa-flight.png" width="960" height="540" alt="Santa waves from a red-and-gold sleigh pulled by two reindeer, the leader’s nose glowing red against black.">
-              <figcaption><span>Santa’s Sleigh Ride</span><span class="frame-count"><b>02</b> / 06</span></figcaption>
-            </figure>
-            <figure class="scene scene-north">
-              <img src="./assets/north-pole-express.webp" width="960" height="540" alt="A red locomotive pulls two lit carriages across an arched bridge under a full moon.">
-              <figcaption><span>North Pole Express</span><span class="frame-count"><b>03</b> / 06</span></figcaption>
-            </figure>
-            <figure class="scene scene-evergreen">
-              <img src="./assets/evergreen-overture.webp" width="960" height="540" alt="A glowing star tops a Christmas tree wrapped in lights, with presents in the snow below.">
-              <figcaption><span>Evergreen Overture</span><span class="frame-count"><b>04</b> / 06</span></figcaption>
-            </figure>
-            <figure class="scene scene-clocktower">
-              <img src="./assets/clocktower-carols.webp" width="960" height="540" alt="A lamplighter carries a lantern through a snow-covered village beneath a brick clocktower.">
-              <figcaption><span>Clocktower Carols</span><span class="frame-count"><b>05</b> / 06</span></figcaption>
-            </figure>
-            <figure class="scene scene-nutcracker">
-              <img src="./assets/nutcracker-waltz.webp" width="960" height="540" alt="A red-uniformed nutcracker holds up a baton on a wind-up music box framed by red stage curtains.">
-              <figcaption><span>Nutcracker Waltz</span><span class="frame-count"><b>06</b> / 06</span></figcaption>
-            </figure>
-          </div>
-          <div class="scene-picker">
-            <label for="devfest"><img src="./assets/devfest-2026.png" alt="" width="96" height="54"><span>DevFest 2026</span></label>
-            <label for="santa"><img src="./assets/santa-flight.png" alt="" width="96" height="54"><span>Santa’s Sleigh Ride</span></label>
-            <label for="north"><img src="./assets/north-pole-express.webp" alt="" width="96" height="54"><span>North Pole Express</span></label>
-            <label for="evergreen"><img src="./assets/evergreen-overture.webp" alt="" width="96" height="54"><span>Evergreen Overture</span></label>
-            <label for="clocktower"><img src="./assets/clocktower-carols.webp" alt="" width="96" height="54"><span>Clocktower Carols</span></label>
-            <label for="nutcracker"><img src="./assets/nutcracker-waltz.webp" alt="" width="96" height="54"><span>Nutcracker Waltz</span></label>
-          </div>
-          <p class="film-file"><a href="./assets/santa-flight.mp4" download>Download Santa’s flight as MP4</a><span>24 seconds · H.264</span></p>
-        </fieldset>
+    <section class="wrap hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="eyebrow">A little potato. A lot of possibilities.</p>
+        <h1 id="headline">YOUR WALL.<br><span>YOUR STAGE.</span></h1>
+        <p class="hero-summary">Turn ordinary surfaces into something worth watching. Map animations, images and video with one projector. No watermark.</p>
+        <div class="download-actions"><a class="button" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM13 13h9v8h-9z"/></svg>Download for Windows</a><a class="text-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.zip">Portable ZIP</a></div>
+        <p class="download-note">Windows x64 · <a href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.17">Version 0.9.17</a> · Works offline</p>
       </div>
-    </div>
-
-    <section class="setup" id="quick-start" aria-labelledby="setup-heading">
+      <figure class="motion-frame hero-preview" data-motion>
+        <div class="frame-heading"><span>THIS IS POTATO MAPPER IN MOTION</span><button class="gif-toggle" type="button" hidden>Pause GIF</button></div>
+        <img class="motion-image" src="./assets/devfest-toronto-paused.png" data-gif="./assets/devfest-toronto-preview.gif" data-still="./assets/devfest-toronto-paused.png" width="640" height="360" fetchpriority="high" alt="Toronto Blue Hour: colourful buildings, trains and boats moving around the CN Tower.">
+        <figcaption><div><strong>Toronto Blue Hour</strong><span>Built-in DevFest 2026 animation</span></div><a class="watch-preview" href="./assets/devfest-toronto.mp4" data-player="toronto-preview">Watch full loop</a></figcaption>
+      </figure>
+    </section>
+    <div class="wrap promise-strip" aria-label="What Potato Mapper does"><p><strong>MAKE IT FIT</strong><span>Drag corners. Shape the mesh.</span></p><p><strong>BRING YOUR OWN</strong><span>Use your images and looping video.</span></p><p><strong>OR HIT PLAY</strong><span>Built-in scenes, ready to map.</span></p></div>
+    <section class="wrap section devfest-section" id="devfest" aria-labelledby="devfest-heading">
+      <div class="section-title"><div><p class="eyebrow">The DevFest 2026 collection</p><h2 id="devfest-heading">BUILT TO<br><span>KEEP MOVING.</span></h2></div><p>Ten original animations. A moving Toronto skyline, falling blocks and characters that travel between your mapped panels.</p></div>
+      <div class="feature-split">
+        <figure class="motion-frame blocks-preview" data-motion><div class="frame-heading"><span>FALLING BLOCKS / NATIVE APP CAPTURE</span><button class="gif-toggle" type="button" hidden>Pause GIF</button></div><img class="motion-image" src="./assets/devfest-blocks-paused.png" data-gif="./assets/devfest-blocks-preview.gif" data-still="./assets/devfest-blocks-paused.png" width="640" height="360" loading="lazy" alt="Falling Blocks: colourful pieces playing inside a rounded DevFest frame with a next-piece preview."><figcaption><span>A little game. A big projection.</span><a class="watch-preview" href="./assets/devfest-blocks.mp4" data-player="blocks-preview">Watch full loop</a></figcaption></figure>
+        <div class="feature-copy"><span class="collection-label">INCLUDED IN THE APP</span><h3>Good things<br>come in blocks.</h3><p>Falling pieces, satisfying line clears and a DevFest finale, all inside a floating game frame. Change the two-line title to make it yours.</p><p class="aside-note">Falling Blocks is a looping performance, not an interactive game.</p><a class="text-link" href="#quick-start">Get it onto your wall</a></div>
+      </div>
+      <div class="collection-notes"><article><span class="mini-label">ACROSS YOUR PANELS</span><h3>Give them somewhere to go.</h3><p>Portal Courier, Pixel Relay, Foldwing Heron, Pinball Portals and Stencil Gecko travel across the panels you choose. Set their order, reverse the route and adjust the movement.</p></article><article><span class="mini-label">ON EACH SURFACE</span><h3>Make every panel its own show.</h3><p>Falling Blocks, Toronto Blue Hour, Split-Flap Compiler, Overprint Waves and Packet Bloom fill individual surfaces. Choose a scene from <strong>Potato FX → DevFest 2026</strong>.</p></article></div>
+    </section>
+    <section class="christmas-section section" id="christmas" aria-labelledby="christmas-heading">
       <div class="wrap">
-        <p class="eyebrow"><span class="rule" aria-hidden="true"></span>Quick start</p>
-        <h2 id="setup-heading">Your first <em>projection.</em></h2>
-        <ol class="steps" role="list">
-          <li>
-            <h3>Open the app</h3>
-            <p>Run the Windows EXE to unpack and launch the app. For the ZIP, choose <strong>Extract All</strong>, then double-click <strong>PotatoMapper.exe</strong> in the extracted folder.</p>
-          </li>
-          <li>
-            <h3>Connect your projector</h3>
-            <p>Plug your projector into your PC. Press <kbd>Windows</kbd> + <kbd>P</kbd> and choose <strong>Extend</strong>. In Potato Mapper, select your projector under <strong>Projector output</strong>.</p>
-          </li>
-          <li>
-            <h3>Map a scene</h3>
-            <p>Open <strong>File</strong> → <strong>Examples</strong> → <strong>DevFest Portal Courier</strong>. Click <strong>Start output</strong>, then drag the surface corners in the editor to fit the projection.</p>
-          </li>
-        </ol>
-        <section class="cutout-tip" id="devfest-scenes" aria-labelledby="devfest-heading">
-          <h3 id="devfest-heading">DevFest 2026 scenes</h3>
-          <p>Open the arrow beside <strong>Potato FX</strong> and choose <strong>DevFest 2026</strong>.</p>
-          <p><strong>Across mapped panels</strong> — Portal Courier, Pixel Relay, Foldwing Heron, Pinball Portals and Stencil Gecko. Choose the panels and their order. You can reverse the route and adjust actor size, gap speed and brightness. Gaps between panels stay black in the output.</p>
-          <p><strong>On one surface</strong> — Falling Blocks, Toronto Blue Hour, Split-Flap Compiler, Overprint Waves and Packet Bloom. Select the surface you want to light, then choose its scene.</p>
-          <p>Falling Blocks puts its line-clearing performance inside a modern rounded game frame. Toronto Blue Hour animates the waterfront before revealing the DevFest 2026 title. Watch both native previews above.</p>
-        </section>
-        <aside class="cutout-tip" aria-labelledby="cutout-heading">
-          <h3 id="cutout-heading">Christmas scenes</h3>
-          <p>Open <strong>File</strong> → <strong>Examples</strong> → <strong>Santa's Sleigh Ride</strong> to send Santa and his reindeer across your walls.</p>
-          <p>For the train, tree, clocktower or nutcracker, select its surface and turn on <strong>Potato FX</strong> → <strong>Subject only</strong>. A lower layer can show through the empty space. With nothing underneath, the projector output is black there.</p>
-        </aside>
-        <div class="help">
-          <div class="requirements">
-            <h3>Windows requirements</h3>
-            <p>Windows 11 or Windows 10 22H2 on a 64-bit Intel or AMD PC, with an OpenGL&nbsp;3.3 Core graphics driver.</p>
-          </div>
-          <details>
-            <summary>Portable ZIP and download help</summary>
-            <p>The Windows EXE puts the app in a folder next to the download. For the ZIP, right-click it and choose <strong>Extract All</strong>. Open the top-level <strong>PotatoMapper.exe</strong> and keep its <strong>versions</strong> folder beside it.</p>
-            <p>GitHub’s <strong>Source code</strong> archives contain the developer files. Use one of the Windows downloads on this page to run the app.</p>
-            <p>If it still won’t start, include your Windows version and any error message in a <a href="https://github.com/TheGamingDonKey/potato-mapper/issues">support issue</a>.</p>
-          </details>
+        <div class="christmas-intro"><div><p class="eyebrow">The Christmas collection</p><h2 id="christmas-heading">A LITTLE<br><span>CHRISTMAS MAGIC.</span></h2><p>Send Santa across the room. Put a glowing tree on a panel. Give the nutcracker a stage of his own.</p></div><figure class="motion-frame santa-preview" data-motion><div class="frame-heading"><span>SANTA’S SLEIGH RIDE</span><button class="gif-toggle" type="button" hidden>Pause GIF</button></div><img class="motion-image" src="./assets/santa-flight-paused.png" data-gif="./assets/santa-flight-preview.gif" data-still="./assets/santa-flight-paused.png" width="640" height="360" loading="lazy" alt="Santa’s Sleigh Ride: Santa and two reindeer flying across a black projection background."><figcaption><span>One flight across your mapped surfaces.</span><a class="watch-preview" href="./assets/santa-flight.mp4" data-player="santa-preview">Watch full flight</a></figcaption></figure></div>
+        <div class="christmas-gallery">
+          <figure><img src="./assets/north-pole-express.webp" width="960" height="540" loading="lazy" alt="A red steam train crossing a moonlit snowy bridge."><figcaption><h3>North Pole Express</h3><p>A train, a winter journey and a little steam.</p></figcaption></figure>
+          <figure><img src="./assets/evergreen-overture.webp" width="960" height="540" loading="lazy" alt="A Christmas tree wrapped in lights, topped with a glowing star."><figcaption><h3>Evergreen Overture</h3><p>A glowing tree, ready for its own spotlight.</p></figcaption></figure>
+          <figure><img src="./assets/clocktower-carols.webp" width="960" height="540" loading="lazy" alt="A lantern bearer crossing a snowy village beneath a clocktower."><figcaption><h3>Clocktower Carols</h3><p>A snowy village with a lantern-lit heart.</p></figcaption></figure>
+          <figure><img src="./assets/nutcracker-waltz.webp" width="960" height="540" loading="lazy" alt="A red-uniformed nutcracker performing on a music-box stage."><figcaption><h3>Nutcracker Waltz</h3><p>A wind-up performer with a stage to fill.</p></figcaption></figure>
         </div>
+        <div class="subject-note"><p><strong>Just the character? You’ve got it.</strong> Switch on <strong>Potato FX → Subject only</strong> for the train, tree, clocktower or nutcracker. Empty space stays black when there’s no layer underneath.</p><a class="watch-preview button button-outline" href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" data-player="christmas-preview">Watch Christmas scenes</a></div>
       </div>
     </section>
+    <section class="wrap section setup-section" id="quick-start" aria-labelledby="setup-heading">
+      <div class="section-title"><div><p class="eyebrow">From download to projection</p><h2 id="setup-heading">OPEN IT.<br><span>MAP IT. PLAY IT.</span></h2></div><p>One Windows computer. One connected projector. Several surfaces to make your own.</p></div>
+      <div class="setup-layout"><figure class="mapped-figure"><img src="./assets/christmas-mapped.webp" width="960" height="540" loading="lazy" alt="Four Christmas scenes fitted to separate quadrilateral surfaces in Potato Mapper’s output."><figcaption><strong>Your surfaces don’t have to match.</strong><span>Four mapped surfaces, captured from the app’s output.</span></figcaption></figure><ol class="steps"><li><h3>Open the app</h3><p>Run the Windows EXE to unpack and launch. Using the ZIP? Choose <strong>Extract All</strong>, then open <strong>PotatoMapper.exe</strong> inside the folder.</p></li><li><h3>Connect your projector</h3><p>Press <kbd>Windows</kbd> + <kbd>P</kbd> and choose <strong>Extend</strong>. Select the projector under <strong>Projector output</strong> in the app.</p></li><li><h3>Choose a scene. Make it fit.</h3><p>Open <strong>File → Examples</strong>, then choose a DevFest or Christmas scene. Click <strong>Start output</strong> and drag the surface corners to fit your objects.</p></li></ol></div>
+      <p class="projection-note">The previews here are captured from the native renderer. Actual projection depends on your projector, surface and room lighting; a projector’s black level determines how much of the empty background you can see.</p>
+    </section>
+    <section class="download-section" id="download" aria-labelledby="download-heading"><div class="wrap download-layout"><div><p class="eyebrow">Potato Mapper for Windows</p><h2 id="download-heading">MAKE SOMETHING<br><span>MOVE.</span></h2><p>The animations are included. Your projects stay yours.</p><div class="download-actions"><a class="button" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.exe">Download for Windows</a><a class="text-link" href="https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.zip">Portable ZIP</a></div><p class="download-note">Version 0.9.17 · <a href="https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.17">Release notes</a></p></div><div class="download-help"><h3>Before you plug in</h3><p>Windows 11 or Windows 10 22H2, a 64-bit Intel or AMD PC, and an OpenGL 3.3 Core graphics driver. The Windows download includes the required runtime libraries.</p><details><summary>Download and update help</summary><p>Keep the complete app folder together. Save your mappings in <strong>Projects</strong>. Existing users can choose <strong>Help → Check for updates</strong> inside the app.</p><p>GitHub’s <strong>Source code</strong> ZIP is for developers. Choose the Windows EXE or portable ZIP on this page to run the app.</p><p>If the app will not start, include your Windows version and the error in a <a href="https://github.com/TheGamingDonKey/potato-mapper/issues">support issue</a>.</p></details><details><summary>Can it run from my projector’s USB port?</summary><p>Potato Mapper runs on a Windows PC connected to your projector. A projector’s USB media player does not run Windows apps. You can move the complete app folder on a portable drive and run it on a compatible Windows PC.</p></details></div></div></section>
   </main>
-
-  <dialog id="devfest-blocks-preview" aria-labelledby="devfest-blocks-title" aria-describedby="devfest-blocks-description">
-    <div class="movie-heading">
-      <h2 id="devfest-blocks-title">DevFest · Falling Blocks</h2>
-      <form method="dialog"><button autofocus>Close</button></form>
-    </div>
-    <video controls playsinline preload="none" width="960" height="540" poster="./assets/devfest-blocks.png" aria-label="Falling blocks clear lines inside a rounded DevFest game frame">
-      <source src="./assets/devfest-blocks.mp4" type="video/mp4">
-      <a href="./assets/devfest-blocks.mp4">Open the DevFest Falling Blocks video</a>
-    </video>
-    <div class="movie-caption">
-      <p id="devfest-blocks-description">Falling pieces, line clears and a DevFest finale inside a modern rounded game frame. A silent loop captured directly from Potato Mapper.</p>
-      <a href="./assets/devfest-blocks.mp4" download>Download MP4</a>
-    </div>
-  </dialog>
-
-  <dialog id="devfest-toronto-preview" aria-labelledby="devfest-toronto-title" aria-describedby="devfest-toronto-description">
-    <div class="movie-heading">
-      <h2 id="devfest-toronto-title">DevFest · Toronto Blue Hour</h2>
-      <form method="dialog"><button autofocus>Close</button></form>
-    </div>
-    <video controls playsinline preload="none" width="960" height="540" poster="./assets/devfest-toronto.png" aria-label="An animated Toronto waterfront reveals the DevFest 2026 title">
-      <source src="./assets/devfest-toronto.mp4" type="video/mp4">
-      <a href="./assets/devfest-toronto.mp4">Open the DevFest Toronto Blue Hour video</a>
-    </video>
-    <div class="movie-caption">
-      <p id="devfest-toronto-description">The animated Toronto skyline lights up, then gives way to the DevFest 2026 title. A silent loop captured directly from Potato Mapper.</p>
-      <a href="./assets/devfest-toronto.mp4" download>Download MP4</a>
-    </div>
-  </dialog>
-
-  <dialog id="santa-preview" aria-labelledby="santa-title" aria-describedby="santa-description">
-    <div class="movie-heading">
-      <h2 id="santa-title">Santa’s Sleigh Ride</h2>
-      <form method="dialog"><button autofocus>Close</button></form>
-    </div>
-    <video controls playsinline preload="none" width="640" height="360" poster="./assets/santa-flight.png" aria-label="Santa and his reindeer flying across the projection">
-      <source src="./assets/santa-flight.mp4" type="video/mp4">
-      <a href="./assets/santa-flight.mp4">Open the sleigh video</a>
-    </video>
-    <div class="movie-caption">
-      <p id="santa-description">A 24-second silent flight captured from Potato Mapper. The downloadable H.264 video plays against pure black.</p>
-      <a href="./assets/santa-flight.mp4" download>Download Santa MP4</a>
-    </div>
-  </dialog>
-
-  <dialog id="motion-preview" aria-labelledby="movie-title" aria-describedby="movie-description">
-    <div class="movie-heading">
-      <h2 id="movie-title">Four scenes in motion</h2>
-      <form method="dialog"><button autofocus>Close</button></form>
-    </div>
-    <video controls playsinline preload="none" width="640" height="360" poster="./assets/christmas-mapped.webp" aria-label="Four mapped Christmas animations from Potato Mapper">
-      <source src="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" type="video/mp4">
-      <a href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4">Open the video preview</a>
-    </video>
-    <div class="movie-caption">
-      <p id="movie-description">A 24-second silent loop captured from four mapped surfaces in Potato Mapper.</p>
-      <a href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" download>Download MP4</a>
-    </div>
-  </dialog>
-
-  <footer>
-    <div class="wrap footer-inner">
-      <span class="footer-name">Potato Mapper</span>
-      <nav aria-label="Project links">
-        <a href="https://github.com/TheGamingDonKey/potato-mapper">Source on GitHub</a>
-        <a href="https://github.com/TheGamingDonKey/potato-mapper/issues">Support</a>
-      </nav>
-    </div>
-  </footer>
+  <dialog id="toronto-preview" aria-labelledby="toronto-title"><div class="movie-heading"><h2 id="toronto-title">Toronto Blue Hour</h2><form method="dialog"><button autofocus>Close</button></form></div><video controls playsinline preload="none" width="960" height="540" poster="./assets/devfest-toronto.png" aria-label="Full Toronto Blue Hour animation"><source src="./assets/devfest-toronto.mp4" type="video/mp4"></video><div class="movie-caption"><p>A moving waterfront becomes the DevFest 2026 title. Full native animation, with no sound.</p><a href="./assets/devfest-toronto.mp4" download>Download MP4</a></div></dialog>
+  <dialog id="blocks-preview" aria-labelledby="blocks-title"><div class="movie-heading"><h2 id="blocks-title">Falling Blocks</h2><form method="dialog"><button autofocus>Close</button></form></div><video controls playsinline preload="none" width="960" height="540" poster="./assets/devfest-blocks.png" aria-label="Full Falling Blocks animation"><source src="./assets/devfest-blocks.mp4" type="video/mp4"></video><div class="movie-caption"><p>Falling pieces, line clears and a DevFest finale. A looping performance captured from Potato Mapper.</p><a href="./assets/devfest-blocks.mp4" download>Download MP4</a></div></dialog>
+  <dialog id="santa-preview" aria-labelledby="santa-title"><div class="movie-heading"><h2 id="santa-title">Santa’s Sleigh Ride</h2><form method="dialog"><button autofocus>Close</button></form></div><video controls playsinline preload="none" width="960" height="540" poster="./assets/santa-flight.png" aria-label="Full Santa and reindeer flight"><source src="./assets/santa-flight.mp4" type="video/mp4"></video><div class="movie-caption"><p>A 24-second silent flight against black, captured from Potato Mapper.</p><a href="./assets/santa-flight.mp4" download>Download Santa MP4</a></div></dialog>
+  <dialog id="christmas-preview" aria-labelledby="christmas-title"><div class="movie-heading"><h2 id="christmas-title">Christmas in motion</h2><form method="dialog"><button autofocus>Close</button></form></div><video controls playsinline preload="none" width="960" height="540" poster="./assets/christmas-mapped.webp" aria-label="Four mapped Christmas scenes in motion"><source src="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" type="video/mp4"></video><div class="movie-caption"><p>Four mapped surfaces playing together. A silent capture from the native app.</p><a href="./assets/PotatoMapper-0.9.13-christmas-preview.mp4" download>Download MP4</a></div></dialog>
+  <footer class="wrap footer"><a class="footer-brand" href="#main">POTATO <span>MAPPER</span></a><p>Independent. Watermark-free. Made to keep growing.</p><nav aria-label="Project links"><a href="https://github.com/TheGamingDonKey/potato-mapper">Source on GitHub</a><a href="https://github.com/TheGamingDonKey/potato-mapper/issues">Support</a></nav></footer>
 </body>
 </html>

@@ -1,5 +1,15 @@
 # Development handoff
 
+## Current milestone — frame pacing, 0.9.17 installed; publication pending
+
+Source is `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/frame-pacing-site`. Reuse `out/build-desktop` and the existing Qt 6.10.3 kit. The shared Qt painting-engine context churn is fixed by retaining one device-owned engine per Canvas. DevFest shaders skip exactly invisible work. Native measurements in `out/performance-0917` show the simple real editor/output case rising from approximately 12–18 to 60 repaints/s; four full-screen overlapping Toronto scenes remain GPU-bound. [Details](docs/0.9.17-frame-pacing.md).
+
+Normal rendering also reuses the existing revision-cached surface mesh; Ambient Glass caches static treatment and prepares its original moving field with one worker. The final live-glass profile measured 32.8 repaints/s (23.2 with four overlapping layers), and chrome painting CPU fell about 39%. Keep this limitation separate from the Classic measurements.
+
+The approved Web Programming direction is implemented in `site/dist` and the opened Sites checkout at `out/site-expressive-source/.sites-checkout`. Three GIFs add 3.32 MB; animated projection tiles add no media/dependencies. Desktop/mobile layout, pausing and full-film playback were checked. Sites version 7 is saved but not yet deployed.
+
+Final native checks passed (205 DevFest, mapping, appearance, 52 Ambient). The actual Windows EXE opened from its extracted folder with a Windows-only PATH, all 113 packaged files matched, and repeat-open preserved synthetic saved work. The checked extraction was reused for normal launcher installation: **0.9.17 current / 0.9.16 rollback**. The user's saved mapping reopened visibly; all 26 protected project/index/media hashes remain unchanged after reopening. Cleanup recovered 922,521,240 bytes of obsolete runtime/test binaries while keeping source, Git, examples and user data. Next: publish the reviewed source/downloads, verify the hosted Windows download, and deploy saved Sites version 7.
+
 ## Current handoff — DevFest Expressive, 0.9.16 shipped
 
 Source remains `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/devfest-expressive`. The native C++/Qt/OpenGL artwork for all ten DevFest scenes is updated, with an embedded OFL Google Sans atlas for event labels. IDs, project format 5, gameplay replay, route/clipping machinery and the 0.8.8 editor arrangement are preserved. Reuse `out/build-desktop`; package with `package.ps1 -BuildDirectory out/build-desktop`.

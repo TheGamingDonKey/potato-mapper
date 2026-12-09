@@ -169,6 +169,10 @@ vec4 dfBlocks(vec2 p,vec2 extent,float scale){
 
 float dfSeed(vec2 p){return fract(sin(dot(p,vec2(17.37,63.71)))*4378.353);}
 void dfBuilding(inout vec4 ink,vec2 p,vec2 centre,vec2 halfSize,int index,float cycle,float signal,float alpha){
+    // These group opacities depend only on the animation clock/uniforms.
+    // Skip invisible geometry before evaluating its distance fields; keeping
+    // the branch uniform also preserves dfMask's derivative antialiasing.
+    if(alpha<=0.0)return;
     vec2 q=p-centre;float radius=min(.018,min(halfSize.x,halfSize.y)*.45);
     float face=dfBox(q,halfSize,radius);
     vec3 colour=dfGoogle(index);
@@ -189,6 +193,7 @@ void dfBuilding(inout vec4 ink,vec2 p,vec2 centre,vec2 halfSize,int index,float 
     }
 }
 void dfCloud(inout vec4 ink,vec2 p,vec2 centre,float size,float morph,float alpha){
+    if(alpha<=0.0)return;
     vec2 q=(p-centre)/size;
     float cloud=dfBox(q-vec2(0,.12),vec2(.78,.24),.23);
     cloud=min(cloud,length(q-vec2(-.31,0))-(.33+.05*morph));
@@ -196,6 +201,7 @@ void dfCloud(inout vec4 ink,vec2 p,vec2 centre,float size,float morph,float alph
     dfPaint(ink,cloud*size,dfPaleBlue,alpha);
 }
 void dfTrain(inout vec4 ink,vec2 p,float x,float cycle,float alpha){
+    if(alpha<=0.0)return;
     for(int i=0;i<3;++i){
         float fi=float(i);vec2 q=p-vec2(x-fi*.087,.278+.0025*flow*sin(cycle*12.0-fi));
         dfPaint(ink,dfBox(q,vec2(.041,.021),.011),i==0?dfRed:mix(dfRed,dfPaper,.22),alpha);
@@ -237,6 +243,10 @@ vec4 dfToronto(vec2 p,float seconds){
         vec2 halfSize=mix(vec2(widths[i]*(1.0+.22*(1.0-grow)),max(.004,h)),vec2(.066,.020+.005*sin(fi+cycle*4.0)),clamp(piece,0.0,1.0));
         dfBuilding(ink,p,centre,halfSize,i,cycle,signal,skyline);
     }
+    // All waterfront objects share a clock-only visibility envelope. During
+    // the title hold none can contribute, including their antialiased edges.
+    float shore=city*(1.0-transform);
+    if(shore>0.0){
     // The CN Tower assembles from its stem, deck and antenna independently.
     float towerGrow=dfSpring(.8,3.4,seconds),towerAlpha=city*(1.0-transform);
     vec2 towerP=vec2(p.x,(p.y-.255)/max(.08,towerGrow)+.255);
@@ -254,13 +264,14 @@ vec4 dfToronto(vec2 p,float seconds){
     // A coloured elevator climbs the mast; the observation deck answers it.
     float climb=fract((seconds-7.0)/8.0);
     float elevator=dfWindow(7.0,8.0,20.0,21.0,seconds)*dfEase(0.0,.06,climb)*(1.0-dfEase(.91,1.0,climb));
-    vec2 lift=vec2(-.115,mix(.20,-.222,dfEase(.05,.90,climb)));
-    dfPaint(ink,dfBox(towerP-lift,vec2(.007,.015),.006),dfYellow,elevator*towerAlpha);
-    dfPaint(ink,abs(dfEllipse(deckP,vec2(.068+.009*signal,.027)))-.002,dfGreen,towerAlpha*signal);
+    if(elevator>0.0){
+        vec2 lift=vec2(-.115,mix(.20,-.222,dfEase(.05,.90,climb)));
+        dfPaint(ink,dfBox(towerP-lift,vec2(.007,.015),.006),dfYellow,elevator*towerAlpha);
+    }
+    if(signal>0.0)dfPaint(ink,abs(dfEllipse(deckP,vec2(.068+.009*signal,.027)))-.002,dfGreen,towerAlpha*signal);
     float dome=max(dfEllipse(p-vec2(-.238,.252),vec2(.073,.035)),p.y-.252);
     dfPaint(ink,dome,mix(dfBlue,dfPaper,.50),city*(1.0-transform));
     dfPaint(ink,max(abs(dfEllipse(p-vec2(-.238,.252),vec2(.052,.026)))-.002,p.y-.252),dfPaper,city*(1.0-transform)*.7);
-    float shore=city*(1.0-transform);
     dfLine(ink,p,vec2(-.445,.266),vec2(.445,.266),.004,dfBlue,shore);
     dfLine(ink,p,vec2(-.445,.304),vec2(.445,.304),.002,dfPaleBlue,shore*.55);
     float trainTravel=fract(seconds/10.0+.16);
@@ -278,6 +289,7 @@ vec4 dfToronto(vec2 p,float seconds){
     for(int i=0;i<2;++i){
         float fi=float(i),travel=fract(seconds/(i==0?20.0:40.0)+.23+fi*.41);
         float boatAlpha=dfEase(.02,.14,travel)*(1.0-dfEase(.85,.99,travel))*shore;
+        if(boatAlpha<=0.0)continue;
         float x=mix(-.48,.48,travel)*(i==0?1.0:-1.0);
         vec2 q=rotatePoint(p-vec2(x,.351+fi*.049+.004*flow*sin(cycle*8.0+fi)),.025*flow*sin(cycle*8.0+fi));
         float hull=max(dfEllipse(q,vec2(.039,.014)),-q.y);
@@ -292,11 +304,14 @@ vec4 dfToronto(vec2 p,float seconds){
         }
         dfLine(ink,q,vec2(-.047,.016),vec2(-.077-.012*flow,.016),.0016,dfPaleBlue,boatAlpha*.58);
     }
+    }
     // The assembled city resolves into a large, clean event lockup.
+    if(title>0.0){
     float titleSettle=dfSpring(23.5,25.6,seconds);
     dfTextFit(ink,p,vec2(0,-.035+.022*(1.0-titleSettle)),.161,.83,10,dfPaper,title);
     dfTextFit(ink,p,vec2(0,.095),.082,.55,2,dfPaleBlue,title);
     dfTextFit(ink,p,vec2(0,.338),.044,.75,3,dfPaleBlue,title*.9);
+    }
     // Four seed pills remain at the loop seam, ready to become the next city.
     float seedAlpha=1.0-.70*city;
     for(int i=0;i<4;++i){
@@ -344,6 +359,7 @@ vec4 dfCompiler(vec2 p,float seconds){
     float ship=dfWindow(10.4,11.9,16.1,17.4,seconds);
     dfTextFit(ink,p,vec2(0,-.319),.056,.78,3,dfPaleBlue,1.0-.65*success);
     // Packets connect the semantic stages; card surfaces react in sequence.
+    if(merge<1.0){
     for(int i=0;i<2;++i){
         float fi=float(i),travel=fract(seconds/6.0-fi*.27);
         vec2 a=vec2(-.258+fi*.30,.027),b=vec2(-.042+fi*.30,.027);
@@ -369,6 +385,7 @@ vec4 dfCompiler(vec2 p,float seconds){
         else dfShipIcon(card,q-vec2(0,-.025),cycle,emphasis,1.0);
         dfPaint(card,dfBox(q-vec2(0,.177),vec2(.032+.048*emphasis,.003),.0028),dfGoogle(i==2?2:i*3),.8);
         dfLayer(ink,card,1.0-merge);
+    }
     }
     if(success>.0001){
         float arrive=dfSpring(16.3,18.0,seconds);
@@ -426,14 +443,16 @@ vec4 dfOverprint(vec2 p,float seconds){
         float cut=dfMask(dfBox(p,opening,max(.001,.066*event)));
         ink*=1.0-cut;
     }
-    float arrival=dfSpring(10.9,12.5,seconds);
-    dfTextFit(ink,p,vec2(0,-.025+.023*(1.0-arrival)),.142,.79,10,dfPaper,title);
-    dfTextFit(ink,p,vec2(0,.087),.040,.76,3,dfPaleBlue,title);
-    for(int i=0;i<4;++i){
-        float fi=float(i),side=i<2?-1.0:1.0;
-        vec2 centre=vec2((mod(fi,2.0)-.5)*.145,side*(.213+.008*flow*sin(cycle*4.0+fi)));
-        vec2 q=rotatePoint(p-centre,.16*sin(cycle*4.0+fi));
-        dfPaint(ink,dfBox(q,vec2(.022,.009+.004*event),.008),dfGoogle(i),title);
+    if(title>0.0){
+        float arrival=dfSpring(10.9,12.5,seconds);
+        dfTextFit(ink,p,vec2(0,-.025+.023*(1.0-arrival)),.142,.79,10,dfPaper,title);
+        dfTextFit(ink,p,vec2(0,.087),.040,.76,3,dfPaleBlue,title);
+        for(int i=0;i<4;++i){
+            float fi=float(i),side=i<2?-1.0:1.0;
+            vec2 centre=vec2((mod(fi,2.0)-.5)*.145,side*(.213+.008*flow*sin(cycle*4.0+fi)));
+            vec2 q=rotatePoint(p-centre,.16*sin(cycle*4.0+fi));
+            dfPaint(ink,dfBox(q,vec2(.022,.009+.004*event),.008),dfGoogle(i),title);
+        }
     }
     return dfStraight(ink);
 }
@@ -447,6 +466,7 @@ vec4 dfBloom(vec2 p,float seconds){
     vec2 hub=vec2(0,-.040),seed=vec2(0,.373),joint=vec2(0,.241);
     vec3 wire=mix(dfBlue,dfPaleBlue,.12);
     dfLine(ink,p,seed,joint,.0034,wire,.48+.30*network);
+    if(network>0.0&&event<1.0){
     dfLine(ink,p,joint,hub,.0028,wire,network*(1.0-event)*.66);
     for(int side=0;side<2;++side){
         vec2 fork=vec2(side==0?-.139:.139,.178);
@@ -454,12 +474,17 @@ vec4 dfBloom(vec2 p,float seconds){
         dfLine(ink,p,fork,hub,.0023,dfBlue,network*(1.0-event)*.45);
         dfPaint(ink,length(p-fork)-.007,dfPaleBlue,network*(1.0-event));
     }
-    float outbound=dfEase(1.5,4.9,seconds),returning=dfEase(27.0,30.5,seconds);
-    vec2 courier=mix(seed,hub,outbound);
-    if(seconds>24.0)courier=mix(hub,seed,returning);
+    }
     float packet=dfWindow(1.3,1.8,4.7,5.5,seconds)+dfWindow(26.6,27.2,30.2,31.0,seconds);
-    dfPaint(ink,dfBox(p-courier,vec2(.009,.014),.008),dfYellow,packet);
+    if(packet>0.0){
+        float outbound=dfEase(1.5,4.9,seconds),returning=dfEase(27.0,30.5,seconds);
+        vec2 courier=mix(seed,hub,outbound);
+        if(seconds>24.0)courier=mix(hub,seed,returning);
+        dfPaint(ink,dfBox(p-courier,vec2(.009,.014),.008),dfYellow,packet);
+    }
     // Six broad, soft petals unfold in sequence, then re-form as a title wreath.
+    // Pulse and inter-petal windows are entirely inside network's active span.
+    if(network>0.0){
     for(int i=0;i<6;++i){
         float fi=float(i),a=-dfPi*.5+fi*dfTau/6.0;
         float open=dfSpring(4.2+fi*.65,6.8+fi*.65,seconds);
@@ -468,8 +493,7 @@ vec4 dfBloom(vec2 p,float seconds){
         float sway=(.024+.044*flow)*sin(cycle*4.0+fi*.65)*grow;
         vec2 direction=vec2(cos(a+sway),sin(a+sway));
         vec2 node=hub+direction*.088;
-        vec2 tip=hub+direction*(.137+.164*grow);
-        dfLine(ink,p,hub,node,.0025,wire,network*(1.0-event)*.8);
+        if(event<1.0)dfLine(ink,p,hub,node,.0025,wire,network*(1.0-event)*.8);
         if(grow>.0001){
             vec2 centre=hub+direction*(.071+.122*grow);
             vec2 wreath=vec2(cos(a),sin(a))*vec2(.354,.240)+vec2(0,-.018);
@@ -489,23 +513,31 @@ vec4 dfBloom(vec2 p,float seconds){
             dfPaint(ink,max(petal,inset),mix(pigment,dfPaper,.47),network*(.36+.18*detail));
         }
         if(float(i)<2.0+4.0*detail){
-            vec2 next=hub+vec2(cos(a+dfTau/6.0),sin(a+dfTau/6.0))*(.137+.164*grow);
             float connection=dfWindow(11.0+fi*.24,12.2+fi*.24,16.7,18.4,seconds);
-            dfLine(ink,p,tip,next,.0022,wire,connection*.55);
-            float transit=fract(seconds/4.0+fi/6.0);
-            dfPaint(ink,length(p-mix(tip,next,dfEase(.05,.95,transit)))-.006,dfGoogle(i),connection);
+            if(connection>0.0){
+                vec2 tip=hub+direction*(.137+.164*grow);
+                vec2 next=hub+vec2(cos(a+dfTau/6.0),sin(a+dfTau/6.0))*(.137+.164*grow);
+                dfLine(ink,p,tip,next,.0022,wire,connection*.55);
+                float transit=fract(seconds/4.0+fi/6.0);
+                dfPaint(ink,length(p-mix(tip,next,dfEase(.05,.95,transit)))-.006,dfGoogle(i),connection);
+            }
         }
         float pulse=dfWindow(4.0+fi*.65,4.5+fi*.65,6.6+fi*.65,7.1+fi*.65,seconds);
-        dfPaint(ink,length(p-mix(hub,node,dfEase(4.2+fi*.65,6.5+fi*.65,seconds)))-.008,dfPaper,pulse);
+        if(pulse>0.0)dfPaint(ink,length(p-mix(hub,node,dfEase(4.2+fi*.65,6.5+fi*.65,seconds)))-.008,dfPaper,pulse);
+    }
     }
     float core=network*(1.0-event);
+    if(core>0.0){
     vec2 coreP=rotatePoint(p-hub,.10*flow*sin(cycle*4.0));
     dfPaint(ink,dfCookie(coreP,.047,6.0,.10+.045*sin(cycle*2.0)),dfBlue,core);
     dfPaint(ink,dfCookie(coreP,.025,4.0,.13),dfPaper,core);
     dfPaint(ink,length(p-hub)-.009,dfYellow,core);
+    }
+    if(title>0.0){
     float titleSettle=dfSpring(19.0,21.2,seconds);
     dfTextFit(ink,p,vec2(0,-.028+.025*(1.0-titleSettle)),.143,.79,10,dfPaper,title);
     dfTextFit(ink,p,vec2(0,.087),.042,.69,3,dfPaleBlue,title);
+    }
     // The seed is the same closed shape at both ends of the 32-second loop.
     float breath=1.0+.05*flow*sin(cycle*4.0);
     dfPaint(ink,dfCookie(rotatePoint(p-seed,.07*sin(cycle*2.0)),.026*breath,4.0,.10),dfBlue);
