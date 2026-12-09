@@ -6,7 +6,7 @@ A small Windows projection mapper for one projector. Put images, videos, or buil
 
 ## Download and run
 
-**[Download Potato Mapper 0.9.16 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.16/PotatoMapper-0.9.16-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
+**[Download Potato Mapper 0.9.17 for Windows](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.exe)** · [Portable ZIP](https://github.com/TheGamingDonKey/potato-mapper/releases/download/v0.9.17/PotatoMapper-0.9.17-windows-x64.zip) · [All releases](https://github.com/TheGamingDonKey/potato-mapper/releases)
 
 1. Double-click the Windows download in **Downloads**. It creates a complete app folder beside the file and opens Potato Mapper. For the ZIP, choose **Extract All**, then open **PotatoMapper.exe** in the extracted folder.
 2. Choose **File → Examples** for a ready-made DevFest or Christmas scene. Edit animations in **Potato FX**; the button's arrow opens collections.
@@ -15,6 +15,8 @@ A small Windows projection mapper for one projector. Put images, videos, or buil
 Keep the complete app folder together when moving it. **Projects** holds your saved work. Existing users can use **Help → Check for updates** in their installed app to retain their projects and previous runtime.
 
 Supports 64-bit Intel/AMD Windows 10 (22H2) or Windows 11, with an OpenGL 3.3 Core graphics driver. The download includes the app's Qt and Visual C++ runtime libraries. GitHub's **Code → Download ZIP** contains the developer source. Use one of the app downloads above to run Potato Mapper.
+
+Version 0.9.17 targets stutter when the editor and output run together: it reuses each renderer's painting resources, skips invisible DevFest shader work and caches Ambient Glass decoration. Projection resolution, animation artwork, the familiar layout and saved projects are retained. [Measurements and limitations](docs/0.9.17-frame-pacing.md).
 
 ## DevFest 2026
 

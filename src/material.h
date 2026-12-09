@@ -39,6 +39,8 @@ enum class Surface { None,Foundation,Shell,Panel,Section,Heading,Button,Input,We
 // their bounded original environments with this one shared chrome clock.
 class ChromeMaterial final : public QObject {
 public:
+    bool profilePainting=false;
+    quint64 profilePaintNs=0,profilePaintCalls=0;
     explicit ChromeMaterial(QWidget *editor):QObject(editor),m_editor(editor),m_cache(16384){
         setObjectName("potatoChromeMaterial");
         setProperty("potatoMaterialPaintCount",QVariant::fromValue<qulonglong>(0));
@@ -47,13 +49,7 @@ public:
         prepare(editor);
         for(auto *widget:editor->findChildren<QWidget*>())prepare(widget);
         m_ambientTimer.setTimerType(Qt::PreciseTimer);m_ambientTimer.setInterval(34);
-        connect(&m_ambientTimer,&QTimer::timeout,this,[this]{
-            if(!ambientShouldRun()){syncAmbientClock();return;}
-            const qreal seconds=qMin(.1,m_ambientClock.restart()/1000.0)*PotatoAmbient::speed();
-            if(PotatoThemes::active())PotatoThemes::advance(seconds);
-            else PotatoAmbient::advance(seconds);
-            repaintAmbientChrome();
-        });
+        connect(&m_ambientTimer,&QTimer::timeout,this,[this]{advanceAmbient();});
         connect(qApp,&QCoreApplication::aboutToQuit,this,[this]{
             m_stopping=true;m_ambientTimer.stop();m_ambientClock.invalidate();qApp->removeEventFilter(this);
         });
@@ -133,6 +129,13 @@ protected:
         return false; // QWidget/Qt still paint content and own all interactions.
     }
 private:
+    void advanceAmbient(){
+        if(!ambientShouldRun()){syncAmbientClock();return;}
+        const qreal seconds=qMin(.1,m_ambientClock.restart()/1000.0)*PotatoAmbient::speed();
+        if(PotatoThemes::active())PotatoThemes::advance(seconds);
+        else{PotatoAmbient::advance(seconds);PotatoAmbient::prepareAsync(m_editor->size());}
+        repaintAmbientChrome();
+    }
     bool ambientShouldRun()const{
         const bool live=PotatoThemes::active()?!PotatoThemes::opaque():(PotatoAmbient::active()&&!PotatoAmbient::opaque());
         return !m_stopping&&m_editor&&m_editor->isVisible()&&!m_editor->isMinimized()&&live&&
@@ -285,6 +288,7 @@ private:
         return result;
     }
     void paint(QWidget *widget,QPaintEvent *event,Surface surface){
+        struct PaintCost {ChromeMaterial *owner;QElapsedTimer clock;explicit PaintCost(ChromeMaterial *o):owner(o){if(o->profilePainting)clock.start();}~PaintCost(){if(clock.isValid()){owner->profilePaintNs+=clock.nsecsElapsed();++owner->profilePaintCalls;}}} cost(this);
         if(!enabled()||widget->width()<2||widget->height()<2)return;
         if(PotatoGlass::active()||PotatoAurora::active()||PotatoAmbient::active()||PotatoThemes::active()){paintGlass(widget,event,surface);return;}
         if(surface==Surface::FocusOnly){

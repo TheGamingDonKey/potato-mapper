@@ -9,6 +9,9 @@
 #include <QWheelEvent>
 #include <QKeyEvent>
 #include <array>
+#include <memory>
+
+class QOpenGLPaintDevice;
 
 class Canvas : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
     Q_OBJECT
@@ -20,7 +23,8 @@ public:
     quint64 paintedFrames=0;
     // Collected only by the diagnostic profiler; normal drawing creates no queries.
     bool profileRendering=false;
-    struct RenderStats {quint64 meshNs=0,meshBuilds=0,uploads=0,gpuNs=0,gpuSamples=0;} renderStats;
+    struct RenderStats {quint64 meshNs=0,meshBuilds=0,uploads=0,gpuNs=0,gpuSamples=0,paintNs=0,composeNs=0,compositions=0,setupNs=0,nativeNs=0;} renderStats;
+    QVector<double> profileFrameIntervals;
     QString graphicsError;
     QString graphicsDescription;
     QRectF canvasRect() const;
@@ -46,9 +50,13 @@ protected:
 private:
     Scene *scene;
     bool editor;
+    QElapsedTimer profilePaintClock,profileComposeClock;
+    std::unique_ptr<QOpenGLPaintDevice> overlayPaintDevice;
     QOpenGLShaderProgram program;
     QOpenGLBuffer buffer{QOpenGLBuffer::VertexBuffer};
     QOpenGLVertexArrayObject vao;
+    quint64 surfaceUploadedRevision=0;
+    void uploadSurfaceGeometry();
     QOpenGLShaderProgram dynamicProgram;
     QOpenGLShaderProgram entranceProgram;
     QOpenGLBuffer entranceBuffer{QOpenGLBuffer::VertexBuffer};

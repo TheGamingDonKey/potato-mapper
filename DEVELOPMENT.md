@@ -1,5 +1,17 @@
 # Development handoff
 
+## Current handoff — frame pacing, 0.9.17 shipped
+
+Source is `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/frame-pacing-site`. Reuse `out/build-desktop` and the existing Qt 6.10.3 kit. The shared Qt painting-engine context churn is fixed by retaining one device-owned engine per Canvas. DevFest shaders skip exactly invisible work. Native measurements in `out/performance-0917` show the simple real editor/output case rising from approximately 12–18 to 60 repaints/s; four full-screen overlapping Toronto scenes remain GPU-bound. [Details](docs/0.9.17-frame-pacing.md).
+
+Normal rendering also reuses the existing revision-cached surface mesh; Ambient Glass caches static treatment and prepares its original moving field with one worker. The final live-glass profile measured 32.8 repaints/s (23.2 with four overlapping layers), and chrome painting CPU fell about 39%. Keep this limitation separate from the Classic measurements.
+
+The approved Web Programming direction is implemented in `site/dist` and the opened Sites checkout at `out/site-expressive-source/.sites-checkout`. Three GIFs add 3.32 MB; animated projection tiles add no media/dependencies. Desktop/mobile layout, pausing and full-film playback were checked. The [public site](https://potato-mapper.batibandit.chatgpt.site/) is deployed as version 7, source `64f52922df705f4a23a44d282c9e535769d2055d`. Its animated field and 0.9.17 download links were verified in the public browser page; the temporary preview server is stopped.
+
+Final native checks passed (205 DevFest, mapping, appearance, 52 Ambient). The actual Windows EXE opened from its extracted folder with a Windows-only PATH, all 113 packaged files matched, and repeat-open preserved synthetic saved work. The checked extraction was reused for normal launcher installation: **0.9.17 current / 0.9.16 rollback**. The user's saved mapping reopened visibly. All 26 protected hashes matched after installation; after reopening, all 25 project/media files remain byte-identical and the project index records the normal collection/recent-file entry. The original mapping remains, and its organized copy is byte-identical. Cleanup recovered 922,521,240 bytes of obsolete runtime/test binaries while keeping source, Git, examples and user data. Combined storage is approximately 1.494 GB.
+
+[Release 0.9.17](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.17) is stable after the [independent Windows download check](https://github.com/TheGamingDonKey/potato-mapper/actions/runs/48258916198) passed. Both remote assets match local SHA-256 digests. [PR 24](https://github.com/TheGamingDonKey/potato-mapper/pull/24) contains the implementation and handoff. Next concrete performance work, if continued: reduce live-glass sampling/composition cost while preserving its appearance. Heavy overlapping scenes remain GPU-bound. Physical event/projector rehearsal and Microsoft Store certification remain unverified; this release does not claim them.
+
 ## Current handoff — DevFest Expressive, 0.9.16 shipped
 
 Source remains `C:\Users\mrbos\Downloads\Potato Mapper`, branch `codex/devfest-expressive`. The native C++/Qt/OpenGL artwork for all ten DevFest scenes is updated, with an embedded OFL Google Sans atlas for event labels. IDs, project format 5, gameplay replay, route/clipping machinery and the 0.8.8 editor arrangement are preserved. Reuse `out/build-desktop`; package with `package.ps1 -BuildDirectory out/build-desktop`.

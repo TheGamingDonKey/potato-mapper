@@ -18,6 +18,8 @@
 Canvas::Canvas(Scene *s,bool editing,QWidget *parent):QOpenGLWidget(parent),scene(s),editor(editing){
     setMinimumSize(320,180);setFocusPolicy(Qt::StrongFocus);setAcceptDrops(editor);
     connect(scene,&Scene::changed,this,qOverload<>(&Canvas::update));
+    connect(this,&QOpenGLWidget::aboutToCompose,this,[this]{if(profileRendering)profileComposeClock.start();});
+    connect(this,&QOpenGLWidget::frameSwapped,this,[this]{if(profileRendering&&profileComposeClock.isValid()){renderStats.composeNs+=profileComposeClock.nsecsElapsed();++renderStats.compositions;profileComposeClock.invalidate();}});
     if(editor)setToolTip("Drag handles to map. Drag inside a surface to move it. Middle-drag to pan; wheel to zoom.");
     else setCursor(Qt::BlankCursor);
 }
@@ -28,12 +30,13 @@ void Canvas::cleanup(){
     // buffer/program members have gone. Never call back into those dead members.
     disconnect(context(),&QOpenGLContext::aboutToBeDestroyed,this,&Canvas::cleanup);
     makeCurrent();
+    overlayPaintDevice.reset();
     for(auto &t:textures){if(t.id)glDeleteTextures(1,&t.id);if(t.chroma)glDeleteTextures(1,&t.chroma);}
     for(auto &t:devfestTypes)if(t.id)glDeleteTextures(1,&t.id);
     devfestTypes.clear();typeUse=0;
     if(profileQueries[0])glDeleteQueries(4,profileQueries);
     std::fill(std::begin(profileQueries),std::end(profileQueries),0u);std::fill(std::begin(profilePending),std::end(profilePending),false);activeProfileQuery=-1;
-    textures.clear();buffer.destroy();vao.destroy();program.removeAllShaders();dynamicBuffer.destroy();dynamicVao.destroy();dynamicProgram.removeAllShaders();dynamicUploadedRevision=0;
+    textures.clear();buffer.destroy();vao.destroy();surfaceUploadedRevision=0;program.removeAllShaders();dynamicBuffer.destroy();dynamicVao.destroy();dynamicProgram.removeAllShaders();dynamicUploadedRevision=0;
     entranceBuffer.destroy();entranceVao.destroy();entranceProgram.removeAllShaders();entranceUploadedRevision=0;doneCurrent();graphicsReady=false;
 }
 void Canvas::bindDevfestType(const QString &title){
@@ -101,7 +104,28 @@ void main(){vec4 c=vec4(ink.rgb*brightness,ink.a*opacity);if(blendMode==1)c.rgb*
     if(!entranceFile.open(QIODevice::ReadOnly)||!entranceProgram.addShaderFromSourceCode(QOpenGLShader::Vertex,vertex)||!entranceProgram.addShaderFromSourceCode(QOpenGLShader::Fragment,entranceFile.readAll())||!entranceProgram.link()){
         graphicsError="Potato Scan: "+entranceProgram.log();emit graphicsInitialized(graphicsError);return;
     }
-    vao.create();buffer.create();dynamicVao.create();dynamicBuffer.create();entranceVao.create();entranceBuffer.create();graphicsReady=true;emit graphicsInitialized(graphicsDescription);
+    vao.create();buffer.create();dynamicVao.create();dynamicBuffer.create();entranceVao.create();entranceBuffer.create();
+    // QOpenGLPaintDevice normally borrows one thread-local paint engine. With
+    // two canvases that engine discards/recreates its context-local buffers on
+    // every switch. Acquire a device-owned engine once by nesting painters:
+    // Qt allocates a private engine when the shared engine is already active.
+    // This uses public Qt APIs and retains the explicit framebuffer target
+    // needed by both on-screen drawing and QWidget::grab().
+    const QSize pixels(qRound(width()*devicePixelRatioF()),qRound(height()*devicePixelRatioF()));
+    QOpenGLPaintDevice reserve(pixels);
+    QPainter reserveEngine(&reserve);
+    overlayPaintDevice=std::make_unique<QOpenGLPaintDevice>(pixels);
+    {QPainter initializeEngine(overlayPaintDevice.get());}
+    reserveEngine.end();
+    graphicsReady=true;emit graphicsInitialized(graphicsDescription);
+}
+void Canvas::uploadSurfaceGeometry(){
+    // Potato Scan uses the same triangles/UVs and visible, nonzero-opacity
+    // surfaces. Share its revision-cached CPU mesh across both draw paths.
+    const auto &geometry=scene->entranceGeometry();
+    if(surfaceUploadedRevision==geometry.revision)return;
+    buffer.allocate(geometry.vertices.constData(),int(geometry.vertices.size()*sizeof(float)));surfaceUploadedRevision=geometry.revision;
+    if(profileRendering)++renderStats.uploads;
 }
 void Canvas::drawEntrance(){
     const auto &geometry=scene->entranceGeometry();
@@ -165,6 +189,11 @@ int Canvas::hitSurface(const QPointF &pos)const{
     return -1;
 }
 void Canvas::paintGL(){
+    struct PaintCost {Canvas *canvas;QElapsedTimer clock;explicit PaintCost(Canvas *c):canvas(c){if(c->profileRendering)clock.start();}~PaintCost(){if(clock.isValid())canvas->renderStats.paintNs+=clock.nsecsElapsed();}} cost(this);
+    if(profileRendering){
+        if(profilePaintClock.isValid()&&profileFrameIntervals.size()<2048)profileFrameIntervals.append(profilePaintClock.nsecsElapsed()/1e6);
+        profilePaintClock.start();
+    }
     ++paintedFrames;
     if(!graphicsReady){QPainter p(this);p.fillRect(rect(),Qt::black);p.setPen(Qt::white);if(editor)p.drawText(rect(),Qt::AlignCenter,graphicsError);return;}
     const bool showContent=!scene->entranceActive||PotatoEntrance::reveal(scene->entranceElapsed)>0;
@@ -178,10 +207,12 @@ void Canvas::paintGL(){
     // widget painters to its raster target, which otherwise loses these overlays
     // when Qt subsequently composites the native GL texture over that target.
     const double paintDpi=devicePixelRatioF();
-    QOpenGLPaintDevice paintDevice(QSize(qRound(width()*paintDpi),qRound(height()*paintDpi)));
-    paintDevice.setDevicePixelRatio(paintDpi);
-    QPainter p(&paintDevice);
+    overlayPaintDevice->setSize(QSize(qRound(width()*paintDpi),qRound(height()*paintDpi)));
+    overlayPaintDevice->setDevicePixelRatio(paintDpi);
+    QPainter p(overlayPaintDevice.get());
     p.beginNativePainting();
+    QElapsedTimer nativeClock;
+    if(profileRendering){renderStats.setupNs+=cost.clock.nsecsElapsed();nativeClock.start();}
     if(profileRendering){
         if(!profileQueries[0])glGenQueries(4,profileQueries);
         for(int i=0;i<4;++i)if(profilePending[i]){
@@ -199,6 +230,7 @@ void Canvas::paintGL(){
     // Otherwise Qt's window composition applies their transparency a second time.
     glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     program.bind();vao.bind();buffer.bind();
+    if(showContent&&(editor||!scene->blackout))uploadSurfaceGeometry();
     program.enableAttributeArray(0);program.enableAttributeArray(1);
     program.setAttributeBuffer(0,GL_FLOAT,0,2,4*sizeof(float));program.setAttributeBuffer(1,GL_FLOAT,2*sizeof(float),2,4*sizeof(float));
     program.setUniformValue("picture",0);
@@ -206,7 +238,7 @@ void Canvas::paintGL(){
     program.setUniformValue("dfTypeAtlas",2);
     if(showContent&&(editor||!scene->blackout))for(int surfaceIndex=0;surfaceIndex<scene->surfaces.size();++surfaceIndex){
         const auto &s=scene->surfaces[surfaceIndex];
-        if(!s.visible)continue;
+        if(!s.visible||s.opacity==0)continue;
         if(s.blend==1)glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_COLOR,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
         else glBlendFuncSeparate(GL_SRC_ALPHA,s.blend==2?GL_ONE:GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
         program.setUniformValue("blendMode",s.blend);
@@ -253,11 +285,7 @@ void Canvas::paintGL(){
         m(0,0)=float(t.m11());m(0,1)=float(t.m21());m(0,2)=float(t.m31());
         m(1,0)=float(t.m12());m(1,1)=float(t.m22());m(1,2)=float(t.m32());
         m(2,0)=float(t.m13());m(2,1)=float(t.m23());m(2,2)=float(t.m33());program.setUniformValue("mapping",m);
-        const auto surfaceTransform=s.transform();QMatrix3x3 world;
-        world(0,0)=float(surfaceTransform.m11());world(0,1)=float(surfaceTransform.m21());world(0,2)=float(surfaceTransform.m31());
-        world(1,0)=float(surfaceTransform.m12());world(1,1)=float(surfaceTransform.m22());world(1,2)=float(surfaceTransform.m32());
-        world(2,0)=float(surfaceTransform.m13());world(2,1)=float(surfaceTransform.m23());world(2,2)=float(surfaceTransform.m33());
-        program.setUniformValue("surfaceMapping",world);program.setUniformValue("outputAspect",float(scene->outputSize.width())/scene->outputSize.height());
+        program.setUniformValue("surfaceMapping",m);program.setUniformValue("outputAspect",float(scene->outputSize.width())/scene->outputSize.height());
         program.setUniformValue("subjectOnly",s.subjectOnly);
         float patternAngle=s.fx.angle*float(3.141592653589793/180.0);
         if(s.pattern==sleighFlightPattern){
@@ -289,16 +317,14 @@ void Canvas::paintGL(){
             }
         }
         program.setUniformValue("uvScale",uvScale);program.setUniformValue("uvOffset",uvOffset);
-        QVector<float> vertices;vertices.reserve(s.cells*s.cells*24);
-        auto add=[&](int index){auto p=s.mesh[index];vertices<<float(p.x())<<float(p.y())<<float(index%(s.cells+1))/s.cells<<float(index/(s.cells+1))/s.cells;};
-        for(int y=0;y<s.cells;y++)for(int x=0;x<s.cells;x++){int a=y*(s.cells+1)+x,b=a+1,c=a+s.cells+1,d=c+1;add(a);add(b);add(d);add(a);add(d);add(c);}
-        buffer.allocate(vertices.constData(),int(vertices.size()*sizeof(float)));glDrawArrays(GL_TRIANGLES,0,int(vertices.size()/4));
+        const auto range=scene->entranceGeometry().ranges.value(surfaceIndex);glDrawArrays(GL_TRIANGLES,range.first,range.second);
         if(isDevfestRoute(scene->dynamic.effect)&&scene->dynamicSurface(s.routeUid))drawDynamic(s,surfaceIndex);
     }
     if(scene->entranceActive&&(editor||!scene->blackout))drawEntrance();
     buffer.release();vao.release();program.release();glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,0);glDisable(GL_SCISSOR_TEST);
     glViewport(0,0,qRound(width()*dpi),qRound(height()*dpi));
     if(activeProfileQuery>=0){glEndQuery(GL_TIME_ELAPSED);profilePending[activeProfileQuery]=true;activeProfileQuery=-1;}
+    if(profileRendering)renderStats.nativeNs+=nativeClock.nsecsElapsed();
     p.endNativePainting();
     if((editor||!scene->blackout)&&showContent&&scene->boundaryActors)potatoDrawBoundaryActors(p,*scene,r);
     if((editor||!scene->blackout)&&showContent&&scene->wizardActors)potatoDrawWizardDuel(p,*scene,r);
