@@ -6,7 +6,8 @@
 - [x] Skip invisible DevFest shader work without reducing visible animation detail. All five single-layer opening scenes measure approximately 60 repaints/s on the development GPU.
 - [x] Apply the accepted Web Programming design to the website with three genuine GIF previews, pause controls and responsive layouts; local browser review passed.
 - [x] Complete native regression checks (205 DevFest, mapping, appearance, 52 Ambient), launch the extracted distribution with all 113 files matched, and install 0.9.17 with 0.9.16 for rollback. The saved mapping reopened; all 25 project/media files are byte-identical, with the project index recording its normal collection/recent entry.
-- [ ] Publish the GitHub release and updated download site within the 2.5 GB cap.
+- [x] Publish [0.9.17](https://github.com/TheGamingDonKey/potato-mapper/releases/tag/v0.9.17), pass the [independent Windows download check](https://github.com/TheGamingDonKey/potato-mapper/actions/runs/48258916198), and deploy the [animated site](https://potato-mapper.batibandit.chatgpt.site/) as version 7. Retained storage is approximately 1.494 GB after recovering 923 MB of obsolete binaries.
+- [ ] Further reduce live-glass sampling/composition cost without changing appearance: final real-editor/output sample is 32.8 fps, with 23.2 fps under four fully overlapping layers. No universal 60 fps or physical-projector result is claimed.
 
 ## DevFest Expressive · 0.9.16
 
