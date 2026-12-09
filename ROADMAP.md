@@ -5,7 +5,7 @@
 - [x] Identify simultaneous editor/output stutter and reuse context-owned painting resources; retain display synchronization, resolution and layout. [Implementation and measurements](docs/0.9.17-frame-pacing.md).
 - [x] Skip invisible DevFest shader work without reducing visible animation detail. All five single-layer opening scenes measure approximately 60 repaints/s on the development GPU.
 - [x] Apply the accepted Web Programming design to the website with three genuine GIF previews, pause controls and responsive layouts; local browser review passed.
-- [x] Complete native regression checks (205 DevFest, mapping, appearance, 52 Ambient), launch the extracted distribution with all 113 files matched, and install 0.9.17 with 0.9.16 for rollback. The saved mapping reopened; all 26 protected files are unchanged.
+- [x] Complete native regression checks (205 DevFest, mapping, appearance, 52 Ambient), launch the extracted distribution with all 113 files matched, and install 0.9.17 with 0.9.16 for rollback. The saved mapping reopened; all 25 project/media files are byte-identical, with the project index recording its normal collection/recent entry.
 - [ ] Publish the GitHub release and updated download site within the 2.5 GB cap.
 
 ## DevFest Expressive · 0.9.16
